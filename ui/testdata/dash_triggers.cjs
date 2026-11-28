@@ -20,8 +20,13 @@ const templates=[{name:'ci-red',title:'Fix red CI on my PRs',about:'When CI goes
 // on is what the server sends while triggers are on and cannot fire.
 const on={enabled:true,problem:'[triggers] authors is empty'+evil,problem_when_enabled:'',repos:['o/r','o/other'],authors:[],label:'',budget:'30m',max_per_day:4,dirs:{'o/r':'/w/r'},not_in_sync_repos:['o/other'],
  offers:[{key:'pr:o/r#12:x',kind:'pr',repo:'o/r',number:12,head_sha:'0123456789abcdef0123',handoff:'hof-12',error:null,created:now,updated:now},
-  {key:'issue:o/r#7',kind:'issue',repo:'o/r',number:7,head_sha:null,handoff:null,error:'git fetch failed'+evil,created:now,updated:now}]};
-const off={enabled:false,problem:'',problem_when_enabled:'[triggers.dirs] has no checkout for o/r',repos:['o/r'],authors:['alice'],label:'',budget:'30m',max_per_day:3,dirs:{},not_in_sync_repos:[],offers:[]};
+  {key:'issue:o/r#7',kind:'issue',repo:'o/r',number:7,head_sha:null,handoff:null,error:'git fetch failed'+evil,created:now,updated:now}],
+ // a paced [triggers.backlog] (#1259): 3 of 8 fired, the next due at a time
+ backlog:{at:'02:00',timezone:'America/New_York'+evil,max:8,repos:'o/other,o/r',spread:'6h',fired:3,next_due:'2030-01-01T09:15:00Z',next_run:'2030-01-02T07:00:00Z',
+  last_run:{date:'2030-01-01',started:'2030-01-01T07:00:00Z',finished:'',fired:3,stopped:'',spread:'6h0m0s',max:8,next_due:'2030-01-01T09:15:00Z'}}};
+const off={enabled:false,problem:'',problem_when_enabled:'[triggers.dirs] has no checkout for o/r',repos:['o/r'],authors:['alice'],label:'',budget:'30m',max_per_day:3,dirs:{},not_in_sync_repos:[],offers:[],
+ // an unpaced [triggers.backlog]: nothing new on the page
+ backlog:{at:'02:00',timezone:'UTC',max:20,repos:'o/r',spread:'',next_run:'2030-01-02T02:00:00Z'}};
 // improveOn has a problem and a counted pair and an offer; improveOff and signals have nothing yet.
 const improveOn={enabled:true,problem:'[improve] dir is not set'+evil,failed_run_threshold:3,window_days:7,max_per_day:2,repo:'o/r',dir:'',budget:'20m',
  pending:[{scorer:'judge',role:'none',failures:2,needed:3}],offers:[{id:'imp-1',scorer:'judge',role:'fixer',state:'offered',handoff:'hof-imp',pr:null,error:null,created:now}]};
@@ -108,8 +113,24 @@ const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textCon
  assert(srows[0].querySelector('a[href="#issues/hof-sig"]'),'the signal offer does not open its task');
  for(const card of [imp,sig])assert(!card.querySelector('button,input,select,textarea,form,[contenteditable]'),card.dataset.trig+' has a control');
  assert(!doc.querySelector('#page-triggers img'),'server text became markup');
+ // The paced backlog: its pace, fired of max and the next due time (a <time>, in the viewer's zone).
+ {const bl=body().querySelector('[data-trig=settings] [data-trig=backlog]');assert(bl,'no Nightly backlog row');p=pairs();assert(p['Nightly backlog'],'Nightly backlog is not a settings pair');
+  assert.equal(bl.querySelector('[data-backlog=pace]').textContent,'Up to 8 issues from 02:00 America/New_York'+evil+', spread over 6h');
+  assert.equal(bl.querySelector('[data-backlog=fired]').textContent,'Run of 2030-01-01: fired 3 of 8');
+  const t=bl.querySelector('[data-backlog=next] time');assert(t,'next due is not a time');assert.equal(t.getAttribute('datetime'),'2030-01-01T09:15:00.000Z');
+  assert(bl.querySelector('[data-backlog=next]').textContent.startsWith('Next due: '));
+  // One due now says so; a finished run says why it ended and points to the next run.
+  on.backlog.next_due='now: the next issue sweep fires it';button(doc.getElementById('page-triggers'),'Refresh').click();await settle();
+  assert.equal(body().querySelector('[data-backlog=next]').textContent,'Next due: Now: the next issue sweep fires it');
+  Object.assign(on.backlog,{fired:8,next_due:''});Object.assign(on.backlog.last_run,{fired:8,finished:'2030-01-01T12:30:00Z',stopped:'max reached',next_due:''});
+  button(doc.getElementById('page-triggers'),'Refresh').click();await settle();
+  assert.equal(body().querySelector('[data-backlog=fired]').textContent,'Run of 2030-01-01: fired 8 of 8 (ended: max reached)');
+  assert.equal(body().querySelector('[data-backlog=next] time').getAttribute('datetime'),'2030-01-02T07:00:00.000Z');
+  assert(body().querySelector('[data-backlog=next]').textContent.endsWith(' (the next run starts)'));
+  assert(!doc.querySelector('#page-triggers img'),'server text became markup');p=pairs()}
  // Off: the enable command, what would stop it, and Write through Settings.
  mode='off';button(doc.getElementById('page-triggers'),'Refresh').click();await settle();p=pairs();
+ assert(!('Nightly backlog' in p)&&!body().querySelector('[data-trig=backlog]'),'an unpaced backlog shows on the page');
  assert.equal(state().querySelector('strong').textContent,'Off. Nothing starts a worker on its own.');
  assert.equal(state().querySelector('.trig-small').textContent,'Off. Turned on from a terminal: agentd config set triggers.enabled true. Would still not fire: [triggers.dirs] has no checkout for o/r');
  assert.equal(state().querySelector('[data-trig=later]').textContent,'[triggers.dirs] has no checkout for o/r');
