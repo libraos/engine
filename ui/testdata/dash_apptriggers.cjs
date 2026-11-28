@@ -72,6 +72,18 @@ const submit=async()=>{dialog().querySelector('form').dispatchEvent(new w.Event(
  assert(btn('[data-appt-action="trigger_edit"]').disabled,'Edit is enabled while triggers are on');assert.equal(btn('[data-appt-action="trigger_edit"]').textContent,'Edit trigger');
  assert(/pause them to edit/.test(page().querySelector('[data-appt="edit-why"]').textContent),'disabled Edit gives no reason on the page');
  {const t=page().querySelector('[data-contextual-tour-target="triggers-runs"] time');assert(t&&/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/.test(t.title)&&!isNaN(Date.parse(t.getAttribute('datetime'))),'a run time has no exact time in its tooltip')}
+ assert(!page().querySelector('[data-trig=backlog]')&&!/Nightly backlog/.test(tx),'a status with no backlog shows one');
+ // A paced [triggers.backlog] (#1259): its pace, fired of max and the next due time; unpaced, nothing.
+ {const dd=()=>{const dl={};for(const dt of page().querySelectorAll('[data-appt="trigger"] dt'))dl[dt.textContent]=dt.nextElementSibling;return dl};
+  trig.status.backlog={at:'02:00',timezone:'UTC',max:20,repos:'acme/web',spread:'',next_run:'2030-01-02T02:00:00Z'};await openTriggers();
+  assert(!('Nightly backlog' in dd())&&!page().querySelector('[data-trig=backlog]'),'an unpaced backlog shows');
+  trig.status.backlog={at:'01:30',timezone:'Europe/Berlin'+evil,max:6,repos:'acme/web',spread:'3h',fired:2,next_due:'2030-01-01T01:30:00Z',next_run:'2030-01-02T00:30:00Z',
+   last_run:{date:'2030-01-01',started:'2030-01-01T00:30:00Z',finished:'',fired:2,stopped:'',spread:'3h0m0s',max:6,next_due:'2030-01-01T01:30:00Z'}};await openTriggers();
+  const bl=dd()['Nightly backlog'];assert(bl&&bl.querySelector('[data-trig=backlog]'),'no Nightly backlog in the trigger card');
+  assert.equal(bl.querySelector('[data-backlog=pace]').textContent,'Up to 6 issues from 01:30 Europe/Berlin'+evil+', spread over 3h');
+  assert.equal(bl.querySelector('[data-backlog=fired]').textContent,'Run of 2030-01-01: fired 2 of 6');
+  assert.equal(bl.querySelector('[data-backlog=next] time').getAttribute('datetime'),'2030-01-01T01:30:00.000Z');
+  delete trig.status.backlog}
  assert(!page().querySelector('img'),'text became markup');assert(tx.includes('Update deps '+evil)&&tx.includes('over the cap '+evil),'evil text not shown as text');
  btn('[data-appt-action="trigger_pause"]').click();await tick();assert(dialog(),'Pause asks first');await submit();
  assert.deepEqual(posts.pop(),{action:'trigger_pause'});

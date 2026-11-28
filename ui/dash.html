@@ -6315,6 +6315,18 @@ function trigIssuePairs(st){const p=[],per=trigNum(st.max_per_author),ol=trigOut
   if(ol)p.push(['Outcome labels',ol]);
   if(typeof st.comment==='boolean')p.push(['Comment on the issue',st.comment?'On: the verdict and its reason':'Off']);
   return p}
+// trigBacklogPairs: [triggers.backlog] with spread (#1259), as one [name, value] pair: the pace (max from at,
+// spread over the window), the paced run's fired of max and when its next offer falls due (the server's
+// next_due: a time, or "now: ..." while one is due; with none open, the next run's slot). An unpaced
+// backlog, or a server that sends none, adds nothing.
+function trigBacklogPairs(st){const b=st&&st.backlog;if(!b||typeof b!=='object'||!b.spread)return [];
+  const lr=b.last_run&&typeof b.last_run==='object'&&b.last_run.spread?b.last_run:null,max=trigNum(lr&&lr.max)||trigNum(b.max)||0,fired=trigNum(b.fired);
+  const nd=typeof b.next_due==='string'?b.next_due:'',at=nd&&!/^now\b/.test(nd)?timeEl(nd):null;
+  const due=nd?at||capFirst(nd):b.next_run?[timeEl(b.next_run)||String(b.next_run),' (the next run starts)']:b.note?capFirst(String(b.note)):'Not scheduled';
+  const run=lr?['Run of '+lr.date+': fired '+(fired===null?trigNum(lr.fired)||0:fired)+' of '+max,lr.finished?' (ended: '+(lr.stopped||'finished')+')':'']:['Fired 0 of '+max];
+  return [['Nightly backlog',el('div',{class:'trig-labels','data-trig':'backlog'},
+    el('div',{'data-backlog':'pace'},'Up to '+max+' issues from '+b.at+' '+b.timezone+', spread over '+b.spread),
+    el('div',{'data-backlog':'fired'},...run),el('div',{'data-backlog':'next'},'Next due: ',due))]]}
 // trigTriage: an issue run's triage, a line each: the verdict (a duplicate links the issue it repeats), the
 // confidence, the label it puts on the issue, then the fix task, or that a low-confidence fix waits for a
 // person's label. '' for a PR run or a server that sends none of it.
@@ -6423,7 +6435,7 @@ function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRen
   const editWhy=on?'Triggers are on. Turn them off from a terminal before editing.':'',canEdit=(st.repos||[]).length>0&&trigIssueFields(st).length>0;
   const edit=canEdit?el('div',{class:'trig-actions'},el('button',{type:'button','data-write':'','data-trig-action':'edit-issues','data-disabled-reason':editWhy||null,onclick:()=>trigIssueEdit()},'Edit issue settings'),editWhy?el('span',{class:'trig-small','data-edit-why':''},editWhy):null):null;
   const setTitle=hostsShown?'This server’s settings':'Settings now';
-  const settings=el('section',{class:'trig-col','data-trig':'settings','aria-label':setTitle},el('h3',{},setTitle),hostsShown?el('p',{class:'trig-small','data-trig':'own-note'},'[triggers] in this server’s config.toml. Each joined host has its own, under Hosts.'):null,el('div',{class:'trig-card'},settingsPairs([['Repositories',trigList(st.repos)],['Authors',trigList(st.authors)],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day],
+  const settings=el('section',{class:'trig-col','data-trig':'settings','aria-label':setTitle},el('h3',{},setTitle),hostsShown?el('p',{class:'trig-small','data-trig':'own-note'},'[triggers] in this server’s config.toml. Each joined host has its own, under Hosts.'):null,el('div',{class:'trig-card'},settingsPairs([['Repositories',trigList(st.repos)],['Authors',trigList(st.authors)],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day],...trigBacklogPairs(st),
     ['Checkouts',dirs.length?dirs.map(([r,p])=>el('div',{},r+': ',el('code',{},p))):''],...(trigList(st.not_in_sync_repos)?[['Not in [sync] repos',trigList(st.not_in_sync_repos)]]:[])]),edit));
   const heldList=trigHeldList(st),held=heldList?el('section',{class:'trig-col','data-trig':'held','aria-label':'Held back'},el('h3',{},'Held back'),el('div',{class:'trig-card'},heldList)):null;
   const repo=el('input',{type:'text',id:'trig-repo',value:d.repo||'',placeholder:'OWNER/NAME',autocomplete:'off'}),author=el('input',{type:'text',id:'trig-author',value:d.author||'',placeholder:'GitHub login',autocomplete:'off'});
@@ -6867,7 +6879,7 @@ function appTrigRender(){const p=$('app-page');if(!p||APPS.page!=='triggers')ret
   const trig=el('div',{class:'app-pcard appt-card','data-appt':'trigger'},
     el('div',{class:'appt-head'},el('i',{class:'appt-dot'+(on?st.problem?' bad':' on':''),'aria-hidden':'true'}),el('div',{class:'appt-title'},el('b',{},hostsShown?'This server’s triggers':'Red CI and labelled issues'),el('small',{},hostsShown?'Red CI and labelled issues: [triggers] in this server’s config.toml':'[triggers] in config.toml'))),
     el('p',{class:'appt-state','data-appt':'state'},state,!on&&st.problem_when_enabled?el('span',{class:'appt-problem'},' Would still not fire: '+st.problem_when_enabled):null),
-    has?el('dl',{class:'appt-dl'},[['Repositories',(st.repos||[]).join(', ')],['Authors',(st.authors||[]).join(', ')],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day]].map(([k,v])=>[el('dt',{},k),el('dd',{},v===''||v==null?'Not set':v instanceof Node?v:String(v))])):null,
+    has?el('dl',{class:'appt-dl'},[['Repositories',(st.repos||[]).join(', ')],['Authors',(st.authors||[]).join(', ')],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day],...trigBacklogPairs(st)].map(([k,v])=>[el('dt',{},k),el('dd',{},v===''||v==null?'Not set':v instanceof Node?v:String(v))])):null,
     on?cliSame(CLI+' config set triggers.enabled false',{cls:'appt-cli',lead:'Pause from a terminal:'}):cliSame(d.enable||CLI+' config set triggers.enabled true',{cls:'appt-cli',label:'Turn on from a terminal',lead:'Turn on from a terminal:'}),
     on?el('p',{class:'appt-state','data-appt':'edit-why'},'Edit trigger is off while triggers are on: pause them to edit.'):null,
     held?[el('h3',{},'Held back'),el('div',{class:'app-pcard appt-held','data-appt':'held'},held)]:null,
