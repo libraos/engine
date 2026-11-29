@@ -116,7 +116,7 @@ async function visitAll(){
  // No time on the page is shown as UTC: the word is only in tooltips.
  assert(!/\bUTC\b/.test(visible()),'UTC shown on the page: '+(visible().match(/.{0,60}\bUTC\b.{0,30}/)||[''])[0]);
  // (4) An older server that sends no tz: the page keeps working and labels its day figures UTC.
- answerTz=null;w.eval('metricsRead=0;IX.at=0');
+ answerTz=null;w.eval('INS.at=IX.at=0');
  await route('#insights/metrics');assert(errors.length===0,errors.join('\n'));
  assert($('ins-period').textContent.endsWith(' (UTC)'),$('ins-period').textContent);
  assert.equal(doc.querySelector('.fload thead th').textContent,'Day (UTC)');assert.equal(doc.querySelector('#m-body .mtable thead th').textContent,'Day (UTC)');

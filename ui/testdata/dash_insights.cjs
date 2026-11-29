@@ -1,4 +1,4 @@
-// #485: Insights > Metrics opens with four cards (first-pass rate, delivery rate,
+// Outcomes includes the success report and four cards (first-pass rate, delivery rate,
 // cost per accepted task, PR workflow latency), outcomes per week
 // as stacked bars whose parts open History filtered to that week and outcome,
 // a text table of the same numbers, failure classes and a table by agent and
@@ -26,8 +26,8 @@ const full=()=>({factory:1,since:'2026-10-15T09:00:00Z',until:'2026-10-29T09:00:
     {agent:'codex',model:'gpt-x',tasks:1,accepted:1,first_pass:1,attempts:1,tokens:150,missing_tokens:0,usd:4,missing_usd:0,wall_time:{n:1,median_min:30}},
     {agent:'claude',model:null,tasks:1,accepted:0,attempts:0,missing_tokens:0,missing_usd:0,wall_time:{not_computable:'no handoff went from claimed to done'}}],
   load:{max_workers:2,peak_workers:0,unpriced:0,days:[],averages:{}}});
-let factory=full(),factoryMode='ok',metricsDelay=0;const requests=[];
-const dash={user:'alice',role:'owner',now,handoff_list:[],done:[],sessions:[],left:[],unlinked:[],inbox:[],waiting:[],claims:[],messages:[],counts:{},handoffs:{},host_states:{}};
+let factory=full(),factoryMode='ok',metricsPending=null,reportHandoffs=7,benchSuite='Initial bench';const requests=[];
+const dash={user:'alice',role:'owner',now,handoff_list:[],done:[],sessions:[],left:[],unlinked:[],inbox:[],waiting:[],claims:[],messages:[],counts:{},handoffs:{},host_states:{},runs:[{project:'Initial run',status:'ok',started:now}]};
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
 const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','utf8'),{url:'http://127.0.0.1:21620/#inbox',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
  w.localStorage.setItem('dash-token','fixture');w.localStorage.setItem('dash-theme',process.env.DASH_UI_THEME||'light');
@@ -37,25 +37,32 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   if(u.pathname==='/api/auth')return {ok:true,status:204};
   if(u.pathname==='/api/dash')body=dash;
   else if(u.pathname==='/api/issues')body={issues:[]};
-  else if(u.pathname==='/api/metrics'){if(metricsDelay)await new Promise(r=>setTimeout(r,metricsDelay));body=metrics()}
-  else if(u.pathname==='/api/bench')body={rounds:[]};
+  else if(u.pathname==='/api/metrics'){if(metricsPending)await metricsPending;body=metrics()}
+  else if(u.pathname==='/api/insights')body={handoffs:reportHandoffs,since:factory.since,until:factory.until,total:{success:{}}};
+  else if(u.pathname==='/api/bench')body={rounds:[{id:'round',suite:benchSuite,state:'done',started:now,error:'No comparable tasks'}]};
   else if(u.pathname==='/api/factory'){if(factoryMode==='denied'){status=401;body='needs the token'}else if(factoryMode==='broken'){status=500;body='ledger is locked'}else body=factory}
   else if(u.pathname==='/api/history')body={rows:[{id:'hof-3',state:'done',goal:'Fix the flaky test',failed:true,updated:now}],total:1,groups:1,next:null,limit:50,facets:{states:['done','cancelled','declined'],sources:[],creators:[]}};
   return {ok:status<400,status,json:async()=>JSON.parse(JSON.stringify(body)),text:async()=>typeof body==='string'?body:JSON.stringify(body)}}}});
 const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<5;i++)await tick()},route=async h=>{w.location.hash=h;await settle()};
 const cards=()=>[...doc.querySelectorAll('#ins-cards .ins-card')].map(c=>[c.querySelector('.ins-label').textContent,c.querySelector('b').textContent,c.querySelector('.ins-note').textContent]);
 const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].map(c=>c.textContent));
+const $=id=>doc.getElementById(id),change=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('change'))};
+const params=(path,from=0)=>requests.slice(from).map(url=>new URL(url,w.location.href)).filter(u=>u.pathname===path).map(u=>u.searchParams);
 (async()=>{
  await settle();assert(!errors.length,errors.join('\n'));
- await route('#insights/metrics');assert(!doc.getElementById('page-metrics').hidden,'Metrics is hidden');assert(!doc.getElementById('ins-overview').hidden,'the overview is hidden');
- // The period picker sits above the overview, and the factory report is read for it.
- const head=doc.getElementById('ins-head');assert(head.querySelector('#m-range'),'no period picker at the top');assert(head.compareDocumentPosition(doc.getElementById('ins-overview'))&w.Node.DOCUMENT_POSITION_FOLLOWING);
- assert(requests.some(r=>r.startsWith('/api/factory?since=')),'no factory request for the period');assert.equal(doc.getElementById('ins-period').textContent,'2026-10-15 to 2026-10-29 (UTC)');
+ await route('#insights/metrics?range=90d');assert.equal(w.location.hash,'#insights/success?range=90d');
+ const page=$('page-success'),bar=$('ix-bar');assert(!page.hidden,'Outcomes is hidden');
+ // The shared period picker sits above both reports, and the old period is used by each API.
+ assert.deepEqual([...page.querySelectorAll('select[aria-label="Period"]')],[$('ix-range')]);assert.equal($('ix-range').value,'90d');
+ for(const id of ['ix-success','ins-overview','metrics','now-box','factory','bench','runs']){const section=$(id);assert(page.contains(section)&&!section.hidden,id+' is not visible on Outcomes');assert(bar.compareDocumentPosition(section)&w.Node.DOCUMENT_POSITION_FOLLOWING)}
+ for(const path of ['/api/insights','/api/factory','/api/metrics'])assert.deepEqual(params(path).map(p=>p.get('since')),['90d'],path+' did not read the legacy period');
+ assert.equal($('ins-period').textContent,'2026-10-15 to 2026-10-29 (UTC)');assert.match($('ix-coverage').textContent,/Covers 7 handoffs/);
  // Four cards, in the design's order, with the factory report's figures: what the tool did
  // alone beside what was delivered. Autonomous completion and interventions stay as Factory tiles.
  assert.deepEqual(cards(),[['First-pass rate','25%','1 of 4 tasks · one attempt, nobody stepping in · 1 more from a host on an older release, left out'],['Delivery rate','80%','4 of 5 tasks · accepted, merged or confirmed'],
   ['Cost per accepted task','$3.00',"median of the accepted tasks' worker cost · 1 unpriced"],['PR workflow latency','5.3 h','open to merge, median · 4 merged PRs · PR ledger · not filtered by host']]);
  // Outcomes per week: one bar per week, a part per outcome that has tasks, stacked in the design's order.
+ assert(doc.querySelector('#ins-weeks .ins-chart').compareDocumentPosition($('ins-wtable'))&w.Node.DOCUMENT_POSITION_FOLLOWING,'the chart is not above the table');
  const weeks=[...doc.querySelectorAll('#ins-weeks .ins-week')];assert.equal(weeks.length,2);
  assert.deepEqual([...weeks[0].querySelectorAll('.ins-seg')].map(a=>a.dataset.outcome),['accepted','auto_completed','not_delivered','failed']);
  assert.deepEqual([...weeks[1].querySelectorAll('.ins-seg')].map(a=>a.dataset.outcome),['auto_completed','false_accept']);
@@ -109,28 +116,28 @@ const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].
  // the first row has 2 tasks from a host on an older release: its rate is over the other 2, and says so;
  // the third row comes as from an older server, with no first_pass: not measured, never 0
  assert.deepEqual(cells('#ins-agents .ins-agents'),[['Claude','m-'+evil,'4','2','1 of 2 (50%) · 2 left out','20.0','≥ 1.5k','≥ $3.50 (1 unpriced)'],['Codex','gpt-x','1','1','1 of 1 (100%)','30.0','150','$4.00'],['Claude','not recorded','1','0','not measured','not measured','not measured','not measured']]);
- assert(!doc.querySelector('#page-metrics img'),'server text became markup');
+ assert(!doc.querySelector('#page-success img'),'server text became markup');
  // The Factory detail stays below, as before.
  assert(!doc.getElementById('factory').hidden,'the Factory detail is gone');assert(doc.querySelector('#f-body .fclasses'),'the full failure class table is gone');
  // No data: "not measured" with the reason, never 0.
  factory=full();for(const k of ['autonomous_completion','first_pass','delivered','cost_per_accepted','interventions','not_delivered_causes','delivered_by_hand'])factory.total[k]={not_computable:'no dispatched handoff'};
  factory.by_week=[week('2026-10-15','2026-10-15T09:00:00Z','2026-10-22T09:00:00Z',{not_computable:'no dispatched handoff'})];factory.failure_classes={attempts:0,running:0,not_computable:'no dispatched handoff in the window has an ended worker attempt'};factory.by_agent_model=[];latency={n:0};
- w.eval('loadMetrics()');await settle();
+ w.eval('ixUpdate(true)');await settle();
  assert.deepEqual(cards().map(c=>c[1]),['not measured','not measured','not measured','not measured']);assert.deepEqual(cards().map(c=>c[2]),['no dispatched handoff','no dispatched handoff','no dispatched handoff','no PR merged in this period · PR ledger · not filtered by host']);
  assert(!/\$0\.00|NaN|undefined/.test(doc.getElementById('ins-overview').textContent),'no data read as a number: '+doc.getElementById('ins-overview').textContent);
  assert.equal(doc.querySelectorAll('#ins-weeks .ins-seg').length,0);assert(doc.querySelector('#ins-weeks .ins-noend'),'an empty chart says why');
  assert.equal(doc.querySelector('#ins-classes').textContent,'not measured: no dispatched handoff in the window has an ended worker attempt.');
  assert.equal(doc.querySelector('#ins-causes').textContent,'not measured: no dispatched handoff.');assert.equal(doc.querySelector('#ins-agents').textContent,'No dispatched task in this period.');
  // An older server sends no first_pass or delivered: those cards and tiles read "not measured", never 0.
- factory=full();delete factory.total.first_pass;delete factory.total.delivered;delete factory.total.not_delivered_causes;delete factory.total.delivered_by_hand;w.eval('loadMetrics()');await settle();
+ factory=full();delete factory.total.first_pass;delete factory.total.delivered;delete factory.total.not_delivered_causes;delete factory.total.delivered_by_hand;w.eval('ixUpdate(true)');await settle();
  assert.equal(doc.querySelector('#ins-causes').textContent,'not measured: this server does not report causes yet.');assert.equal(doc.getElementById('ins-causes-n').textContent,'');
  assert.deepEqual(cards().slice(0,2),[['First-pass rate','not measured','this server does not report it yet'],['Delivery rate','not measured','this server does not report it yet']]);
  const old=[...doc.querySelectorAll('#f-body .mtiles:not(.fload-avg) .mtile')].slice(1,3);assert.deepEqual(old.map(x=>x.children[0].textContent),['not measured','not measured']);
  assert(!/\b0%|NaN|undefined/.test(doc.getElementById('ins-cards').textContent+old.map(x=>x.textContent).join('')),'a missing rate read as a number');
  // A factory failure says so; a public dash without the token hides the overview.
- factoryMode='broken';w.eval("loadFactory('30d')");await settle();assert(doc.getElementById('ins-weeks').textContent.includes('Could not load the factory report: ledger is locked'));assert.equal(cards()[0][2],'ledger is locked');
- factoryMode='denied';w.eval("loadFactory('30d')");await settle();assert(doc.getElementById('ins-overview').hidden,'the overview shows without access');
- factoryMode='ok';factory=full();latency={n:4,median_hours:5.25};w.eval('loadMetrics()');await settle();assert(!doc.getElementById('ins-overview').hidden);
+ factoryMode='broken';w.eval('ixUpdate(true)');await settle();assert(doc.getElementById('ins-weeks').textContent.includes('Could not load the factory report: ledger is locked'));assert.equal(cards()[0][2],'ledger is locked');
+ factoryMode='denied';w.eval('ixUpdate(true)');await settle();assert(doc.getElementById('ins-overview').hidden,'the overview shows without access');
+ factoryMode='ok';factory=full();latency={n:4,median_hours:5.25};w.eval('ixUpdate(true)');await settle();assert(!doc.getElementById('ins-overview').hidden);
  // A bar opens History filtered to its week and outcome, and the filter can be removed.
  const before=requests.length;await route(doc.querySelector('#ins-weeks .ins-week .ins-o-failed').getAttribute('href'));
  assert(!doc.getElementById('page-history').hidden,'the bar did not open the task list');
@@ -139,21 +146,32 @@ const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].
  const chip=doc.getElementById('h-outcome');assert(!chip.hidden);assert.equal(chip.textContent,'Failed · week of 2026-10-15 ×');assert(!doc.getElementById('h-clear').hidden,'Clear hidden while filtered');
  assert(doc.getElementById('h-rows').textContent.includes('Fix the flaky test'));
  chip.click();await settle();assert(chip.hidden);const after=requests.filter(r=>r.startsWith('/api/history?')).pop();assert(!new URL('http://x'+after).searchParams.has('outcome'),'the outcome stayed after removing it');assert(!w.location.hash.includes('outcome='));
- // No second panel: Success, Usage & cost, Metrics and History are tabs at the top of the page, Metrics' beside its period picker.
- const TABS=[['success','Success'],['usage','Usage & cost'],['metrics','Metrics'],['history','History']];
+ // No second panel: Outcomes, Usage & cost and History are tabs at the top of the page.
+ const TABS=[['success','Outcomes'],['usage','Usage & cost'],['history','History']];
  assert.equal(w.eval("PAGES.insights.panel"),false,'Insights still has a second panel');assert(!doc.getElementById('panel-insights').children.length,'the Insights panel element is not empty');
  const tabsAt=async v=>{await route('#insights/'+v);const t=doc.getElementById('ins-tabs');assert(!doc.getElementById('side').contains(t),'the tabs are in the panel');
   assert(doc.body.classList.contains('no-panel'));assert.deepEqual([...t.querySelectorAll('a')].map(a=>[a.getAttribute('href'),a.textContent,a.getAttribute('aria-current')]),TABS.map(([k,l])=>['#insights/'+k,l,k===v?'page':null]));assert(!t.querySelector('[data-tabs-more]')&&!/More:/.test(t.textContent),'a More: label sits among the tabs');assert.deepEqual([...t.children].map(a=>a.tagName),TABS.map(()=>'A'),'the tabs are not one plain row');return t};
- let t=await tabsAt('metrics');assert.equal(t.parentElement.id,'ins-head','Metrics\' tabs are not beside the period picker');assert(t.parentElement.querySelector('#m-range'));
- for(const v of ['success','usage']){t=await tabsAt(v);assert.equal(t.parentElement.id,'page-'+v);assert.equal(t.parentElement.firstElementChild,t,v+'\'s tabs are not at the top')}
- t=await tabsAt('history');assert.equal(t.parentElement.id,'page-history');assert.equal(t.parentElement.firstElementChild,t,'History\'s tabs are not at the top');
- // PR workflow latency: a slow /api/metrics shows Loading, then the value; it never stays loading.
- await route('#insights/metrics');metricsDelay=200;latency={n:3,median_hours:0.48};w.eval('loadMetrics()');await settle();
+ for(const view of ['success','usage','history']){const tabs=await tabsAt(view);assert.equal(tabs.parentElement.id,'page-'+view);assert.equal(tabs.parentElement.firstElementChild,tabs,view+' tabs are not at the top')}
+ // One period change refreshes the reports and the latest bench and dashboard data. Slow PR metrics show Loading first.
+ await route('#insights/success');let releaseMetrics;metricsPending=new Promise(resolve=>{releaseMetrics=resolve});latency={n:3,median_hours:0.48};reportHandoffs=3;factory.total.dispatched=3;factory.by_week=factory.by_week.slice(0,1);benchSuite='Refreshed bench';dash.runs[0].project='Refreshed run';dash.runs_running=2;
+ const changed=requests.length;change('ix-range','30d');await settle();
  assert.deepEqual(cards()[3],['PR workflow latency','…','Loading…']);
- await new Promise(r=>setTimeout(r,300));await settle();assert.deepEqual(cards()[3],['PR workflow latency','0.5 h','open to merge, median · 3 merged PRs · PR ledger · not filtered by host']);metricsDelay=0;
- // Dates with no start date read nothing, and the cards say so instead of Loading.
- w.eval("$('m-range').value='dates';$('m-from').value='';loadMetrics()");await settle();
- assert(cards().every(c=>c[1]!=='…'&&c[2]!=='Loading…'),'a card stays loading with no start date: '+JSON.stringify(cards()));assert.equal(cards()[3][2],'choose a start date');
+ releaseMetrics();metricsPending=null;await settle();assert.deepEqual(cards()[3],['PR workflow latency','0.5 h','open to merge, median · 3 merged PRs · PR ledger · not filtered by host']);
+ assert.equal(w.location.hash,'#insights/success?range=30d');
+ for(const path of ['/api/insights','/api/factory','/api/metrics'])assert.deepEqual(params(path,changed).map(p=>p.get('since')),['30d'],path+' did not refresh');
+ assert.equal(params('/api/bench',changed).length,1);assert.equal(params('/api/dash',changed).length,1);
+ assert.match($('ix-coverage').textContent,/Covers 3 handoffs/);assert.equal($('n-factory').textContent,'3');assert.equal(cells('#ins-wtable').length,1);assert.match($('bench').textContent,/Refreshed bench/);assert.match($('runs').textContent,/Refreshed run/);assert.match($('now-tiles').textContent,/2 runs in progress/);
+ // Dates use the same inclusive end day on all reports. Missing or reversed dates must not show old results.
+ const missing=requests.length;change('ix-range','dates');await settle();
+ assert(cards().every(c=>c[1]!=='…'&&c[2]!=='Loading…'),'a card stays loading with no start date: '+JSON.stringify(cards()));assert.equal(cards()[3][2],'Choose a start date.');
+ assert($('factory').hidden&&$('metrics').hidden&&!$('ins-wtable'));assert.match($('ix-success').textContent,/Choose a start date/);
+ for(const path of ['/api/insights','/api/factory','/api/metrics'])assert.equal(params(path,missing).length,0,path+' read with no start date');
+ const dates=requests.length;await route('#insights/metrics?range=dates&from=2026-10-29&to=2026-10-29');
+ assert.equal(w.location.hash,'#insights/success?range=dates&from=2026-10-29&to=2026-10-29');
+ for(const path of ['/api/insights','/api/factory'])assert.deepEqual(params(path,dates).map(p=>[p.get('since'),p.get('until')]),[['2026-10-29','2026-10-30']]);
+ assert.deepEqual(params('/api/metrics',dates).map(p=>[p.get('from'),p.get('to')]),[['2026-10-29','2026-10-29']]);
+ const reversed=requests.length;change('ix-to','2026-10-28');await settle();assert.equal($('ix-to').getAttribute('aria-invalid'),'true');assert.match($('ix-success').textContent,/start date is after the end date/i);
+ for(const path of ['/api/insights','/api/factory','/api/metrics'])assert.equal(params(path,reversed).length,0,path+' read with a reversed date range');
  assert(!errors.length,errors.join('\n'));
  console.log('dash_insights: ok');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
