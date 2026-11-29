@@ -101,12 +101,12 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  await pick('30d');assert.equal(reads().at(-1).get('since'),'30d');assert(/range=30d/.test(w.location.hash));assert.equal(charts().querySelectorAll('[data-ix-chart="cost"] [data-ix-bucket]').length,30);
  assert.equal(doc.querySelector('#ix-usage [data-ix-series-table] h2').textContent,'By day');assert.equal(doc.querySelectorAll('#ix-usage [data-ix-series-table] tbody tr').length,30);
  // Success shares the period with the same three choices, and draws no charts.
- w.location.hash='#insights/success?range=30d';await settle();assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);assert(!doc.querySelector('#ix-success [data-ix-charts]'),'charts on Success');
- assert(!doc.querySelector('#ix-success [data-ix-unpriced-models]'),'pricing guidance on Success');
+ w.location.hash='#insights/success?range=30d';await settle();assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);assert(!doc.querySelector('#ix-success [data-ix-charts]'),'usage charts on Outcomes');
+ assert(!doc.querySelector('#ix-success [data-ix-unpriced-models]'),'pricing guidance on Outcomes');
  // Old Cost and Worker usage links land on Usage & cost with their period.
  w.location.hash='#insights/cost?range=24h';await settle();assert(!$('page-usage').hidden,'#insights/cost does not open Usage & cost');assert(/^#insights\/usage\?range=24h/.test(w.location.hash),w.location.hash);assert.equal(reads().at(-1).get('since'),'24h');
  w.location.hash='#insights/workers?range=30d';await settle();assert(!$('page-usage').hidden,'#insights/workers does not open Usage & cost');assert(/^#insights\/usage\?range=30d/.test(w.location.hash),w.location.hash);assert.equal(reads().at(-1).get('since'),'30d');
- assert.deepEqual([...doc.querySelectorAll('#ins-tabs a')].map(a=>a.textContent),['Success','Usage & cost','Metrics','History']);
+ assert.deepEqual([...doc.querySelectorAll('#ins-tabs a')].map(a=>a.textContent),['Outcomes','Usage & cost','History']);
  // An empty period says so in a line, with no axes drawn.
  mode='empty';await pick('7d');w.location.hash='#insights/usage?range=24h';await settle();c=charts();
  assert(c,'no charts section for an empty period');assert(!c.querySelector('svg'),'an empty period drew a chart');

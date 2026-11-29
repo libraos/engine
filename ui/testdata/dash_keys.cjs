@@ -1,5 +1,5 @@
 // Keyboard shortcuts and their help sheet (#457): ? lists them, g i / g b /
-// g c / g m go to Inbox, the board, Chat and Metrics, n opens the new task
+// g c / g m go to Inbox, the board, Chat and Outcomes, n opens the new task
 // sheet, / opens search, j and k move through a list and Enter opens the row.
 // None fires while a text field has the focus, and the sheet is reachable from
 // the account menu, on a phone too. Run in every mode:
@@ -45,7 +45,7 @@ const go=async(target,a,b)=>{key(target,a);key(target,b);await settle()};
  let s=sheetOpen();assert(s,'? did not open a sheet');assert.equal(s.id,'keys-sheet');assert.equal(s.querySelector('h2').textContent,'Keyboard shortcuts');
  const rows=[...s.querySelectorAll('#keys-list dt')].map(dt=>[...dt.querySelectorAll('kbd')].map(k=>k.textContent).join(' '));
  for(const want of ['?','g i','g b','g c','g m','n','/ Ctrl K','j','k','Enter','Esc'])assert(rows.includes(want),'the sheet does not list '+want+': '+rows.join(' | '));
- const text=s.querySelector('#keys-list').textContent;for(const w of ['Needs me','board','Chat','Metrics','New task','Search','Next item','Previous item','Open'])assert(text.includes(w),'the sheet does not say '+w);
+ const text=s.querySelector('#keys-list').textContent;for(const w of ['Needs me','board','Chat','Outcomes','New task','Search','Next item','Previous item','Open'])assert(text.includes(w),'the sheet does not say '+w);
  assert(s.contains(d.activeElement)&&d.activeElement.textContent==='Close','the focus is not on Close in the sheet');
  // Inside the sheet the shortcuts are off: g i does not move the page.
  const before=w.location.hash;await go(d.activeElement,'g','i');assert.equal(w.location.hash,before,'g i fired over the open sheet');
@@ -54,7 +54,7 @@ const go=async(target,a,b)=>{key(target,a);key(target,b);await settle()};
  // g i, g b, g c, g m go where the sheet says; a lone i or a slow second key does nothing.
  await go(body,'g','i');assert.equal(w.location.hash,'#inbox','g i did not open Needs me');
  await go(body,'g','c');assert.equal(w.location.hash,'#chat','g c did not open Chat');
- await go(body,'g','m');assert(/^#insights\/metrics(\?|$)/.test(w.location.hash),'g m did not open Metrics: '+w.location.hash);
+ await go(body,'g','m');assert(/^#insights\/success(\?|$)/.test(w.location.hash),'g m did not open Outcomes: '+w.location.hash);
  await go(body,'g','b');assert(w.location.hash.startsWith('#issues'),'g b did not open the board: '+w.location.hash);
  key(body,'i');await settle();assert(w.location.hash.startsWith('#issues'),'i alone moved the page');
  key(body,'g');w.eval('keysPrefix=Date.now()-5000');key(body,'i');await settle();assert(w.location.hash.startsWith('#issues'),'g then i seconds later moved the page');

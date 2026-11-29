@@ -1,5 +1,5 @@
 // Before the first /api/dash snapshot arrives, nothing from another page shows.
-// A reload on #issues used to show Insights' tabs (Metrics, Usage, History) beside
+// A reload on #issues used to show the Insights tabs beside
 // the board's views control for as long as the snapshot took, since the tab row sat
 // in <main> outside every page until Insights was first entered.
 // Runs in every mode:
@@ -34,8 +34,7 @@ const strays=()=>[...doc.querySelectorAll('#main *')].filter(n=>shown(n)&&!n.clo
  assert(!shown(tabs),'the Insights tabs show on Tasks after the snapshot');
  assert(!doc.getElementById('page-work').hidden,'Tasks is not shown once the snapshot arrived');
  // Insights still has its tabs, at the top of the view shown.
- for(const v of ['success','cost','usage','metrics','history','workers']){w.location.hash='#insights/'+v;await settle();
-  const page=v==='cost'||v==='workers'?'usage':v; // the old Cost and Worker usage links open Usage & cost
+ for(const [v,page] of Object.entries({success:'success',metrics:'success',usage:'usage',cost:'usage',workers:'usage',history:'history'})){w.location.hash='#insights/'+v;await settle();
   assert(shown(tabs),'the tabs are hidden on '+v);assert(doc.getElementById('page-'+page).contains(tabs),'the tabs are not in '+v)}
  w.location.hash='#issues';await settle();assert(!shown(tabs),'the Insights tabs show on Tasks after a visit to Insights');
  assert(!errors.length,errors.join('\n'));

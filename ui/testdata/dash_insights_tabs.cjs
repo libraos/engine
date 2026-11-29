@@ -1,5 +1,5 @@
-// Insights' Success, Cost and Usage (libraos/core#907 step 3): three tabs read from one
-// GET /api/insights answer, with one period and scope control shared by the three (moved to the
+// Outcomes and Usage & cost share one GET /api/insights answer, with one period and
+// scope control shared by the two (moved to the
 // top of the one shown), a coverage line (the period's handoffs, priced and with-token attempts),
 // tables by user, model and project that say how many handoffs name their key, a figure the
 // server could not compute shown as not measured (never 0), dollars with an unpriced attempt
@@ -50,12 +50,12 @@ const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr
  // Bare #insights opens Success, read once for 7 days and all work.
  assert(!doc.getElementById('page-success').hidden,'#insights does not open Success');assert.equal(doc.querySelector('#ins-tabs a[aria-current="page"]').dataset.tab,'success');
  assert.equal(reads().length,1,'read more than once');assert.equal(reads()[0].get('since'),'7d');assert(!reads()[0].has('scope'),'all work sent a scope');
- assert.deepEqual([...doc.querySelectorAll('#ins-tabs > a')].map(a=>a.textContent),['Success','Usage & cost','Metrics','History']);
+ assert.deepEqual([...doc.querySelectorAll('#ins-tabs > a')].map(a=>a.textContent),['Outcomes','Usage & cost','History']);
  // One control row: period and Whose work, above the tab's numbers, and the coverage line.
  const bar=doc.getElementById('ix-bar');assert(doc.getElementById('page-success').contains(bar));assert(bar.contains(doc.getElementById('ins-scope')),'Whose work is not beside the period');
  const coverage=doc.getElementById('ix-coverage').textContent;
  assert(/Covers 5 handoffs created 2026-11-11 to 2026-11-18 \(all work\)/.test(coverage),coverage);assert(/6 worker attempts: 5 priced \(83\.3%\), 6 with tokens \(100%\)/.test(coverage),coverage);
- // Success: rates as n of of, a figure not computed says not measured with its reason, never 0.
+ // Outcomes: rates as n of of, a figure not computed says not measured with its reason, never 0.
  assert.deepEqual(card('autonomous'),['75%','3 of 4 · accepted with no intervention']);assert.deepEqual(card('delivered'),['80%','4 of 5 · accepted, merged or confirmed']);
  assert.deepEqual(card('false_accept'),['0 so far','of 3 accepted · clean ones confirmed from 2026-11-30'],'a recent period reads not measured');
  assert.equal(shown().querySelector('[data-ix-card="false_accept"]').title,soFarMsg);assert(!/not measured|detection has not run/.test(shown().querySelector('[data-ix-card="false_accept"]').textContent));
@@ -81,7 +81,7 @@ const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr
  assert.deepEqual(card('input'),['2.5M','cache inside; 1.8M cache read']);assert.deepEqual(card('minutes'),['1h 35m','of ended attempts']);assert.equal(card('per_day')[0],'2.5');
  assert.deepEqual(rows('model')[0],['model-x','4','6','≥ $12.50','$2.25 median','2.5M','42.0k','1.8M','1h 35m','—','83.3% (5 of 6)','100% (6 of 6)']);
  assert.deepEqual([...doc.querySelectorAll('[data-ix-days] tbody tr')].map(r=>r.textContent),['2026-11-163','2026-11-172']);
- // The period and the scope: one change reads once for the three, and goes in the address.
+ // The period and the scope: one change reads once for both reports, and goes in the address.
  const range=doc.getElementById('ix-range');range.value='30d';range.dispatchEvent(new w.Event('change'));await settle();
  assert.equal(reads().at(-1).get('since'),'30d');assert(/range=30d/.test(w.location.hash),'the period is not in the address: '+w.location.hash);
  range.value='7d';range.dispatchEvent(new w.Event('change'));await settle();assert.equal(reads().at(-1).get('since'),'7d');

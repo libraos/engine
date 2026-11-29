@@ -509,13 +509,13 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 @media(max-width:860px){#now-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}#now-tiles .mtile{min-width:0}.runs td.hgoal{min-width:180px}}
 #h-table table{table-layout:fixed}#h-table th:nth-child(1){width:12%}#h-table th:nth-child(2){width:42%}#h-table th:nth-child(3){width:10%}#h-table th:nth-child(4){width:16%}#h-table th:nth-child(5){width:8%}#h-table th:nth-child(6){width:12%}#h-table td.num{white-space:nowrap}#h-table .hsub{float:left}#h-table td{white-space:normal;overflow-wrap:break-word}#h-table td.hgoal{min-width:0}#h-table .hgoal a{color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#h-table td.hend{min-width:0}#h-table .hrow{vertical-align:top}
 @media(max-width:860px){.tablewrap.phone-rows table,.tablewrap.phone-rows tbody,.tablewrap.phone-rows tr,.tablewrap.phone-rows td,#h-table table,#h-table tbody,#h-table tr,#h-table td{display:block;width:100%;min-width:0;max-width:none}.tablewrap.phone-rows thead,#h-table thead{display:none}.tablewrap.phone-rows tr,#h-table tr{border-bottom:1px solid var(--line);padding:12px 0}.tablewrap.phone-rows td,#h-table td{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;text-align:left;white-space:normal;padding:4px 0;border:0}.tablewrap.phone-rows td:before,#h-table td:before{content:attr(data-label);font-size:12px;color:var(--mute)}#h-table td.hgoal{min-width:0}#h-table .hgoal a{display:block;min-height:44px}.hsub{display:none}.hfilter{align-items:stretch}.hfilter input{width:100%}.hfilter>label{flex:1 1 120px}.hfilter>select{flex:1 1 140px}}
-.runs .runs{border:0;padding:0}.runs table pre{max-width:100%;white-space:pre-wrap}#page-metrics #metrics{padding-top:16px}.hfilter #h-failed[aria-pressed="true"]{background:var(--sel);color:var(--fg);border-color:var(--edge)}
+.runs .runs{border:0;padding:0}.runs table pre{max-width:100%;white-space:pre-wrap}#page-success #metrics{padding-top:16px}.hfilter #h-failed[aria-pressed="true"]{background:var(--sel);color:var(--fg);border-color:var(--edge)}
 /* layout review J, M: the Whose work select in History's one filter row; on a phone the search, Failed and Filters share a row and the last row has no rule under it */
 .hfilter>.ins-scope{margin:0}
 @media(max-width:860px){.hfilter #h-q{width:auto;flex:1 1 140px;min-width:0}#h-table tr:last-child{border-bottom:0}}
 /* end:css-insights */
-/* region:css-insights-overview: Insights > Metrics' four cards, outcomes per week, failure classes and the table by agent and model (#485) */
-.ins-head{padding:0 0 10px}.host-tag{border:1px solid var(--line);border-radius:4px;font-size:11px;margin-left:6px;padding:0 4px;white-space:nowrap}.ins-scope{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px;font-size:var(--fs-s)}.ins-scope label,.ins-plabel{font-weight:400;color:var(--mute);font-size:var(--fs-s)}.ix-period{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pr-scope{font-size:var(--fs-s);margin-left:8px}.ins-head .mrange{margin-left:auto}
+/* region:css-insights-overview: outcome cards, weekly chart, failure classes and the table by agent and model */
+.host-tag{border:1px solid var(--line);border-radius:4px;font-size:11px;margin-left:6px;padding:0 4px;white-space:nowrap}.ins-scope{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px;font-size:var(--fs-s)}.ins-scope label,.ins-plabel{font-weight:400;color:var(--mute);font-size:var(--fs-s)}.ix-period{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pr-scope{font-size:var(--fs-s);margin-left:8px}#ins-period{margin:0 0 8px}
 .ins-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:12px}
 .ins-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .ins-card .ins-label,.ins-card .ins-note{font-size:12px;color:var(--mute)}.ins-card b{font-size:22px;font-weight:500;line-height:1.2;font-variant-numeric:tabular-nums}.ins-card b.ins-none{font-size:15px;color:var(--mute);font-weight:400}
@@ -536,14 +536,14 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 @media(max-width:860px){.ins-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-cards>:last-child:nth-child(odd){grid-column:1/-1}.ins-cols{grid-template-columns:minmax(0,1fr)}}
 .ins-nw{white-space:nowrap}
 /* end:css-insights-overview */
-/* Success, Cost and Usage (#907): one control row and the More strip */
+/* Outcomes and Usage & cost share one control row. */
 .ix-over{margin:0 0 16px}.ix-over .ov-charts{margin-top:8px}.ix-usd{fill:var(--amber);background:var(--amber)}.ix-over>.mtable{margin-top:8px}.ix-over table{font-size:var(--fs-s);white-space:nowrap}.ix-over caption{text-align:left;color:var(--mute)}
 .ix-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}.ix-bar .ins-scope{margin:0}.ix-coverage{flex-basis:100%;margin:0;font-size:var(--fs-s)}.ix-rule{font-size:var(--fs-s);max-width:90ch}.ins-more{display:inline-flex;gap:2px;align-items:center;margin-left:8px}.ins-more .mute{font-size:var(--fs-s);margin-right:4px}
-/* region:css-insights-tabs: Metrics, Usage and History as tabs at the top of Insights (no second panel) */
+/* region:css-insights-tabs: tabs at the top of Insights (no second panel) */
 .ins-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;align-self:stretch}.ins-tabs::-webkit-scrollbar{display:none}
 .ins-tabs a{display:inline-flex;align-items:center;padding:6px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--mute);text-decoration:none;white-space:nowrap}
 .ins-tabs a:hover{color:var(--fg);text-decoration:none}.ins-tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:500}
-.page>.ins-tabs{border-bottom:1px solid var(--line);margin-bottom:14px}#ins-head{align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:6px;padding-bottom:0}#ins-head .ins-tabs{flex-basis:100%;border-bottom:1px solid var(--line);margin:0 0 8px}#ins-head #ins-period{margin-left:0;font-size:var(--fs-s)}#ins-head .mrange{margin-left:0;padding:0}
+.page>.ins-tabs{border-bottom:1px solid var(--line);margin-bottom:14px}
 /* one period row under the tabs on every view (layout review J); on a phone the tabs wrap instead of being cut off */
 .ix-bar .mrange{margin-left:0}
 @media(max-width:860px){.ins-tabs{flex-wrap:wrap}}
@@ -1498,7 +1498,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   </div>
   <!-- end:panel-chat -->
   <!-- region:panel-insights -->
-  <!-- Insights has no second panel (dashPage panel:false): Metrics, Usage and History are tabs at the top of its page (#ins-tabs); the element stays, empty, as every page's does -->
+  <!-- Insights has no second panel; its tabs are at the top of the active view. -->
   <div class="panel-body" id="panel-insights" hidden></div>
   <!-- end:panel-insights -->
   <!-- region:panel-settings: Settings' sections (#487), each at #settings/SECTION; drawn by region:settings -->
@@ -1622,12 +1622,12 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
     <nav class="hpager" id="h-pager" aria-label="History pages" hidden><span id="h-pos"></span><button type="button" id="h-newer">Newer</button><button type="button" id="h-older">Older</button></nav>
   </section>
 </div>
-<div id="page-metrics" class="page" hidden>
-  <!-- Metrics, Usage and History as tabs. Their home is Metrics' head, the default view, so the row is inside a page and hidden with it until Insights shows; insightsTabs moves it to the top of the view shown (beside Metrics' period picker). Outside every page it showed on Tasks before the first snapshot. -->
-  <div class="colhead ins-head" id="ins-head"><nav class="ins-tabs" id="ins-tabs" aria-label="Insights views"><a href="#insights/success" data-tab="success">Success</a><a href="#insights/usage" data-tab="usage">Usage &amp; cost</a><a href="#insights/metrics" data-tab="metrics">Metrics</a><a href="#insights/history" data-tab="history">History</a></nav><span class="ins-plabel">Period</span><span class="mrange"><select id="m-range" aria-label="Range"><option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option><option value="dates">Dates</option></select><input id="m-from" type="date" aria-label="From" hidden><input id="m-to" type="date" aria-label="To" hidden></span><span class="mute" id="ins-period"></span></div>
+<div id="page-success" class="page" hidden>
+  <nav class="ins-tabs" id="ins-tabs" aria-label="Insights views"><a href="#insights/success" data-tab="success">Outcomes</a><a href="#insights/usage" data-tab="usage">Usage &amp; cost</a><a href="#insights/history" data-tab="history">History</a></nav>
+  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h">24 hours</option><option value="7d" selected>7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div><p class="mute ix-coverage" id="ix-coverage" role="status"></p></div>
+  <div id="ix-success" class="ix-body"><div class="state">Loading…</div></div>
   <section class="ins-overview" id="ins-overview" aria-label="Outcomes of dispatched tasks">
-    <!-- Whose work (#848) sits beside what it narrows (libraos/core#904): insightsTabs moves it to the top of Usage and History too. -->
-    <div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div>
+    <p class="mute" id="ins-period" hidden></p>
     <div class="ins-cards" id="ins-cards"></div>
     <div class="ins-cols">
       <section class="runs" aria-labelledby="ins-weeks-h"><div class="colhead"><h2 id="ins-weeks-h">Outcomes per week</h2><span class="n">A bar opens the finished tasks behind it</span></div><div id="ins-weeks"></div></section>
@@ -1639,13 +1639,8 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   <section class="runs" id="metrics" aria-label="PR metrics" hidden><div class="colhead"><h2>PR metrics</h2><span class="mute pr-scope" data-pr-scope>PR ledger · not filtered by host</span><span class="n" id="n-metrics">0</span></div><div id="m-body"></div></section>
   <section class="runs" id="now-box" aria-label="Right now"><div class="colhead"><h2>Right now</h2></div><div class="mtiles" id="now-tiles"></div></section>
   <section class="runs" id="factory" aria-label="Factory report" hidden><div class="colhead"><h2>Factory</h2><span class="n" id="n-factory">0</span></div><div id="f-body"></div></section>
-  <section class="runs" id="bench" aria-label="Bench rounds" hidden><div class="colhead"><h2>Bench rounds</h2><span class="mute pr-scope" data-bench-scope>Bench rounds · not filtered by host</span><span class="n" id="n-bench">0</span></div><div id="b-body"></div><div id="b-pick" class="bpickbar" hidden></div><div id="b-compare" class="bround" hidden></div><div id="b-round" class="bround" hidden></div></section>
+  <section class="runs" id="bench" aria-label="Bench rounds" hidden><div class="colhead"><h2>Bench rounds</h2><span class="mute pr-scope" data-bench-scope>Bench rounds · not filtered by host or period</span><span class="n" id="n-bench">0</span></div><div id="b-body"></div><div id="b-pick" class="bpickbar" hidden></div><div id="b-compare" class="bround" hidden></div><div id="b-round" class="bround" hidden></div></section>
   <section class="runs" id="runs" aria-label="Latest runs" hidden><div class="colhead"><h2>Latest runs</h2><span class="n" id="n-runs">0</span></div><div class="tablewrap phone-rows"><table><thead><tr><th>Project and arm</th><th>Status</th><th class="num">Checks</th><th class="num">Min</th><th class="num">$</th><th>Failure step</th><th>Started</th></tr></thead><tbody id="t-runs"></tbody></table></div></section>
-</div>
-<!-- Success, Cost and Usage (libraos/core#907 step 3), from GET /api/insights; region:insights' ix* draws them. One control row (#ix-bar: period, Whose work, coverage) moves to the top of the one shown. -->
-<div id="page-success" class="page" hidden>
-  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h">24 hours</option><option value="7d" selected>7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><p class="mute ix-coverage" id="ix-coverage" role="status"></p></div>
-  <div id="ix-success" class="ix-body"><div class="state">Loading…</div></div>
 </div>
 <div id="page-usage" class="page" hidden><div id="ix-usage" class="ix-body"><div class="state">Loading…</div></div></div>
 <!-- end:page-insights -->
@@ -1702,7 +1697,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
       <dt><a href="#overview">Overview</a></dt><dd>Where the server opens: how loaded the server, its tasks and its agents are, every task running now, and what needs a person.</dd>
       <dt><a href="#issues">Tasks</a></dt><dd><span>The board of work, and the New handoff form when dispatch is on. <a href="#inbox">Needs me</a> (the Inbox) is there too: approvals, blocked and failed workers waiting on you.</span></dd>
       <dt><a href="#team">Team</a></dt><dd>Users (an owner invites, resets and disables them there), Permissions (who has which role where; an owner or admin changes them with their password), Nodes and devices, and Activity.</dd>
-      <dt><a href="#insights">Insights</a></dt><dd>Success, Cost, Usage, Metrics, History and Worker usage as tabs, with the period and Whose work under them; each says what it covers.</dd>
+      <dt><a href="#insights">Insights</a></dt><dd>Outcomes, Usage &amp; cost, and History. Choose a period for the reports, or filter whose work you see.</dd>
       <dt><a href="#chat">Chat</a></dt><dd>Conversations with a role.</dd>
       <dt><a href="#settings">Settings</a></dt><dd>Server (agents, models, workers, connections, repositories, roles, sessions on this host<span data-owner-only> and Triggers</span>), Access, and your Personal settings.</dd>
     </dl></section>
@@ -2121,7 +2116,7 @@ function hostOf(id){const s=((lastDash||{}).sessions||[]).find(x=>x.id===id);ret
 // ALIASES are old addresses, rewritten to where they now live (#907 step 4: every old route
 // opens its new place); HOME_ALIAS is the one that keeps its address: #home is Overview on the
 // team server, while agentd app reads #home?... as its own Home page (region:app).
-const PAGES=Object.create(null),ALIASES=Object.assign(Object.create(null),{work:'issues',metrics:'insights/metrics',usage:'insights/usage','insights/cost':'insights/usage','insights/workers':'insights/usage',history:'insights/history','team/repositories':'settings/repositories','team/roles':'settings/roles','team/host':'settings/sessions','settings/members':'team/users'}),HOME_ALIAS='overview',PHONE=matchMedia('(max-width:860px)');
+const PAGES=Object.create(null),ALIASES=Object.assign(Object.create(null),{work:'issues',metrics:'insights/success','insights/metrics':'insights/success',usage:'insights/usage','insights/cost':'insights/usage','insights/workers':'insights/usage',history:'insights/history','team/repositories':'settings/repositories','team/roles':'settings/roles','team/host':'settings/sessions','settings/members':'team/users'}),HOME_ALIAS='overview',PHONE=matchMedia('(max-width:860px)');
 let ROUTE={item:'',view:'',rest:[]},panelOpener=null;
 function dashPage(name,def){PAGES[name]=def}
 // parseRoute: an old hash lands where it now lives; anything unknown lands on Issues, as it did on Work.
@@ -4107,7 +4102,7 @@ function wfBar(d){const b=$('wfilter'),key=JSON.stringify([d.dispatch,d.handoff_
   b.append(...[layouts,ISSUE_VIEWS,ISSUE_PROJ,bfBox(),toggle,filters,el('button',{id:'issue-clear',onclick:clearIssueFilters},'Clear filters'),d.dispatch?el('button',{id:'new-handoff',class:'primary','data-write':true,onclick:()=>newHandoffSheet()},'New task'):null].filter(Boolean))}
 function wkLink(ref,text){return el('button',{class:'linkish',title:'Open work item',onclick:()=>showWorkItem(ref)},el('code',{title:ref},text||ref))}
 function costText(c){if(!c)return 'No worker ran on this.';
-  if(c.partial&&!(c.usd>0))return 'Cost unknown: some usage or prices are missing. See Insights → Usage. '+Math.round(c.minutes)+' min across '+c.workers+' workers.';
+  if(c.partial&&!(c.usd>0))return 'Cost unknown: some usage or prices are missing. See Insights → Usage & cost. '+Math.round(c.minutes)+' min across '+c.workers+' workers.';
   return (c.partial?'at least ':'')+'$'+Number(c.usd).toFixed(2)+' estimated, '+Math.round(c.minutes)+' min, '+c.workers+' worker'+(c.workers>1?'s':'')+(c.partial?'; some usage logs or prices are missing':'')}
 function propRows(pairs){const out=[];for(const [k,v] of pairs)if(v!==null&&v!==undefined&&v!=='')out.push(el('div',{class:'k'},k),el('div',{class:'v'},v));return out}
 function sec(name,n){return el('div',{class:'sec'},name,n!==undefined?el('span',{class:'n'},n):null)}
@@ -5445,18 +5440,15 @@ async function showHistory(id,host,preserve=false){if(!preserve)setDrawerRoute('
   if(fresh&&DR&&historyTab==='console'&&!DR.input.disabled&&!PHONE.matches)DR.input.focus()}
 // end:console
 // region:insights
-// Metrics refreshes after five minutes; History reads on every entry.
-let metricsRead=0;const INS_EVERY=300000;
-function insightsEnter(r){insScopeRead(r);insightsTabs(r);if(IX_VIEWS.includes(r.view)){ixEnter(r);return}if(r.view==='history'){readHistoryRoute(r);loadHistory()}else{readMetricsRoute(r);if(Date.now()-metricsRead>=INS_EVERY)loadMetrics()}}
-function readMetricsRoute(route){const params=route.params||new URLSearchParams(),range=params.get('range');if(range&&[...$('m-range').options].some(option=>option.value===range)){$('m-range').value=range;metricsRead=0}for(const key of ['from','to']){$('m-'+key).value=params.get(key)||'';$('m-'+key).hidden=$('m-range').value!=='dates'}}
-function saveMetricsRoute(){if(ROUTE.item!=='insights'||ROUTE.view!=='metrics')return;const params=new URLSearchParams({range:$('m-range').value});if(params.get('range')==='dates')for(const key of ['from','to'])if($('m-'+key).value)params.set(key,$('m-'+key).value);if(insScope())params.set('scope',insScope());routeQuery('insights/metrics',params,true)}
-// insightsTabs: the one tab row, moved to the top of the view shown (into Metrics' head, beside its period picker).
-function insightsTabs(r){const t=$('ins-tabs'),at=r.view==='metrics'?$('ins-head'):$('page-'+r.view);if(at&&t.parentElement!==at)at.prepend(t);
+// Outcomes refreshes after five minutes; History reads on every entry.
+const INS_EVERY=300000;
+function insightsEnter(r){insScopeRead(r);insightsTabs(r);if(IX_VIEWS.includes(r.view)){ixEnter(r);return}readHistoryRoute(r);loadHistory()}
+// insightsTabs: the one tab row, moved to the top of the view shown.
+function insightsTabs(r){const t=$('ins-tabs'),at=$('page-'+r.view);if(at&&t.parentElement!==at)at.prepend(t);
   insScopePlace(r.view);
   for(const a of t.querySelectorAll('a')){if(a.dataset.tab===r.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}}
-// Success, Cost and Usage (libraos/core#907 step 3): one GET /api/insights answer for one
-// period (since: 7d, 28d or 90d) and scope (Whose work: all, server, hosts), read on entering one
-// of the three tabs when the period or scope changed or it is 5 minutes old, and on a change. The
+// Outcomes and Usage & cost share one GET /api/insights answer for the selected period
+// and scope (Whose work: all, server, hosts), read when either changes. The
 // answer's total is drawn as cards and its by_person, by_model and by_project groups as tables,
 // the biggest first, each with what it covers: the period's handoffs, priced and with-token attempts
 // (#ix-coverage), how many handoffs name the group's key, and the rule for each number (rules). A
@@ -5470,8 +5462,12 @@ const IX_VIEWS=['success','usage'],IX={data:null,err:'',status:0,req:0,key:'',at
 function ixKey(){const v=$('ix-range').value;return (v==='dates'?v+':'+$('ix-from').value+':'+$('ix-to').value:v)+'|'+insScope()}
 // ixDates: Dates shows the From and To fields; To is the last day included, so until is the day after.
 function ixDates(){const on=$('ix-range').value==='dates';$('ix-from').hidden=!on;$('ix-to').hidden=!on;return on}
-function ixDateQuery(){const from=$('ix-from').value,to=$('ix-to').value;if(!from)return {err:'Choose a start date.'};if(to&&from>to)return {err:'The start date is after the end date.'};
-  const q=new URLSearchParams({since:from});if(to){const d=new Date(to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);q.set('until',d.toISOString().slice(0,10))}return {q}}
+function ixPeriod(){const range=$('ix-range').value,dates=ixDates(),from=$('ix-from').value,to=$('ix-to').value,invalid=dates&&!!from&&!!to&&from>to;
+  for(const id of ['ix-from','ix-to'])$(id).setAttribute('aria-invalid',String(invalid));
+  if(dates&&!from)return {err:'Choose a start date.'};if(invalid)return {err:'The start date is after the end date.'};
+  const q=new URLSearchParams({since:dates?from:range}),pr=dates?new URLSearchParams({from}):new URLSearchParams(q);
+  if(dates&&to){pr.set('to',to);const d=new Date(to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);q.set('until',d.toISOString().slice(0,10))}
+  if(insScope())q.set('scope',insScope());return {q,pr}}
 // ixRead: the period from the address. A span the choices no longer offer (28d or 90d from an
 // older link) is added as a choice of its own while it is the period, so the link still opens it.
 function ixRead(r){const p=r.params||new URLSearchParams(),v=p.get('range'),sel=$('ix-range');if(!v)return;
@@ -5479,10 +5475,15 @@ function ixRead(r){const p=r.params||new URLSearchParams(),v=p.get('range'),sel=
   const day=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:'';$('ix-from').value=day(p.get('from'));$('ix-to').value=day(p.get('to'));ixDates()}
 function ixDropLegacy(){const sel=$('ix-range');for(const o of [...sel.querySelectorAll('option[data-ix-legacy]')])if(o.value!==sel.value)o.remove()}
 function ixSave(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;const p=new URLSearchParams({range:$('ix-range').value});if(ixDates())for(const k of ['from','to'])if($('ix-'+k).value)p.set(k,$('ix-'+k).value);if(insScope())p.set('scope',insScope());routeQuery('insights/'+ROUTE.view,p,true)}
-function ixEnter(r){if(APP.on)return;ixRead(r);rangeSegments('ix-range');const pg=$('page-'+r.view),bar=$('ix-bar');if(bar.parentElement!==pg)$('ix-'+r.view).before(bar);ixDraw();if(IX.key!==ixKey()||Date.now()-IX.at>=INS_EVERY)ixLoad();else ixSave()}
-async function ixLoad(){if(APP.on)return;const req=++IX.req,key=ixKey();let q=new URLSearchParams({since:$('ix-range').value});
-  if(ixDates()){const d=ixDateQuery();if(d.err){IX.key=key;IX.at=0;ixSave();IX.data=null;IX.err='';IX.status=0;IX.ask=d.err;ixDraw();return}q=d.q}IX.ask='';
-  if(insScope())q.set('scope',insScope());IX.at=Date.now();IX.key=key;ixSave();if(!IX.data||IX.data._key!==key){IX.data=null;IX.err=''}ixDraw();
+function ixEnter(r){if(APP.on)return;ixRead(r);rangeSegments('ix-range');const pg=$('page-'+r.view),bar=$('ix-bar');if(bar.parentElement!==pg)$('ix-'+r.view).before(bar);ixUpdate()}
+function ixUpdate(force=false,snapshot=false){if(APP.on||ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;
+  const key=ixKey(),period=ixPeriod(),now=Date.now(),outcomes=ROUTE.view==='success';ixSave();
+  if(outcomes&&(force||INS.key!==key||now-INS.at>=INS_EVERY))loadMetrics(period,key);
+  if(force||IX.key!==key||now-IX.at>=INS_EVERY)ixLoad(period,key);else ixDraw();
+  if(outcomes&&snapshot&&!period.err)refresh()}
+async function ixLoad({q,err},key){const req=++IX.req;IX.key=key;IX.ask=err||'';
+  if(err){IX.at=0;IX.data=null;IX.err='';IX.status=0;ixDraw();return}
+  IX.at=Date.now();if(!IX.data||IX.data._key!==key){IX.data=null;IX.err=''}ixDraw();
   try{const r=await fetch(withTz('/api/insights?'+q),{cache:'no-store',headers:auth()});let j=null,t='';try{t=await r.text();j=JSON.parse(t)}catch(e){}if(req!==IX.req)return;
     if(!r.ok){const e=httpErr(r);e.message=(j&&j.error)||t.trim()||e.message;throw e}IX.data=j&&typeof j==='object'?{...j,_key:key}:{_key:key};IX.err='';IX.status=0}
   catch(e){if(req!==IX.req)return;IX.err=e.message||'could not load';IX.status=e.status||0;IX.at=0;if(e.status===401||e.status===403)IX.data=null}
@@ -5594,7 +5595,7 @@ function ixUnpricedModels(){const models=((IX.data.total||{}).usage||{}).unprice
 function ixCoverage(){const c=$('ix-coverage');if(!IX.data){c.textContent='';return}const d=IX.data,cov=(d.total||{}).coverage||{},scope={all:'all work',server:'work leased through this server',hosts:'users’ own hosts'}[d.scope]||d.scope||'all work';
   c.textContent='Covers '+(d.handoffs??0)+' handoff'+(d.handoffs===1?'':'s')+' created '+ixDay(d.since)+' to '+ixDay(d.until)+' ('+scope+'). '+(cov.attempts?cov.attempts+' worker attempt'+(cov.attempts>1?'s':'')+': '+(cov.priced||0)+' priced ('+ixPct(cov.priced_pct)+'), '+(cov.with_tokens||0)+' with tokens ('+ixPct(cov.with_tokens_pct)+').':'No worker attempt in this period.')+' '+(((d.total||{}).usage||{}).bucket==='hour'?'Hours':'Days')+' are in '+answerZone(d)+'.';c.dataset.tz=answerZone(d)}
 function ixDraw(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;const view=ROUTE.view,box=$('ix-'+view);ixCoverage();IX.observers.splice(0).forEach(o=>o.disconnect());
-  if(IX.err&&!IX.data){const denied=IX.status===401||IX.status===403;box.replaceChildren(el('div',{class:'state error',role:'alert','data-ix-error':''},denied?'You cannot read Insights here: sign in as a user of this server.':'Could not load insights: '+IX.err+'. ',denied?null:el('button',{type:'button',onclick:()=>ixLoad()},'Retry')));return}
+  if(IX.err&&!IX.data){const denied=IX.status===401||IX.status===403;box.replaceChildren(el('div',{class:'state error',role:'alert','data-ix-error':''},denied?'You cannot read Insights here: sign in as a user of this server.':'Could not load insights: '+IX.err+'. ',denied?null:el('button',{type:'button',onclick:()=>ixUpdate(true)},'Retry')));return}
   if(IX.ask&&!IX.data){box.replaceChildren(el('div',{class:'state','data-ix-ask':'',role:'status'},IX.ask));return}
   if(!IX.data){box.replaceChildren(el('div',{class:'state'},'Loading…'));return}
   const rules=IX.data.rules||{},rule=view==='usage'?[rules.cost,rules.usage].filter(Boolean).map(ixSentence).join('. '):rules[view];
@@ -5604,13 +5605,13 @@ function ixDraw(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))ret
     rule?el('p',{class:'mute ix-rule','data-ix-rule':view},'What these count: '+ixSentence(rule)+(rules.model?'. Model: '+ixSentence(rules.model):'')+'.'):null,
     view==='usage'?ixCharts():null,...(view==='usage'?IX_USAGE_GROUPS:IX_GROUPS).map(g=>ixTable(view,g)),view==='usage'?ixByBucket()||ixDays():null,view==='usage'?ixErrors():null,
     rules.coverage?el('p',{class:'mute ix-rule'},'Coverage: '+ixSentence(rules.coverage)+'.'):null].filter(Boolean))}
-$('ix-range').addEventListener('change',()=>{ixDropLegacy();ixDates();rangeSegments('ix-range');ixLoad()});
-for(const id of ['ix-from','ix-to'])$(id).addEventListener('change',()=>ixLoad());
-dashPage('insights',{title:'Insights',panel:false,views:['success','usage','metrics','history'],viewTitle:{success:'Success',usage:'Usage & cost',metrics:'Metrics',history:'History'},
+$('ix-range').addEventListener('change',()=>{ixDropLegacy();rangeSegments('ix-range');ixUpdate(true,true)});
+for(const id of ['ix-from','ix-to'])$(id).addEventListener('change',()=>ixUpdate(true,true));
+dashPage('insights',{title:'Insights',panel:false,views:['success','usage','history'],viewTitle:{success:'Outcomes',usage:'Usage & cost',history:'History'},
   render(d){runs(d)},
   enter:insightsEnter,
   // The token changed: what any view read before says nothing about what it can read now.
-  unlock(r){metricsRead=0;IX.data=null;IX.key='';insightsEnter(r)}});
+  unlock(r){INS.at=IX.at=0;IX.req++;metricsRequest++;factoryRequest++;benchRequest++;IX.data=null;IX.key='';insightsEnter(r)}});
 /* latest run of each project and arm: the run ledger at a glance */
 function failureText(text){const raw=String(text||'');if(!raw)return '';const start=raw.indexOf('{');if(start>=0){try{const data=JSON.parse(raw.slice(start)),detail=data.detail||data.error;if(typeof detail==='string')return words(detail).split('\n')[0]}catch(e){}}
   if(raw.startsWith('ok=false, no error')){const stage=/stage(\d+)/.exec(raw);return 'Failed with no error.'+(stage?' Last reached stage '+stage[1]+'.':'')}
@@ -5850,7 +5851,7 @@ async function benchCompare(){const request=++benchCompareRequest,box=$('b-compa
     const c=(await r.json()).compare;if(request!==benchCompareRequest)return;box.replaceChildren(...benchCompareBody(c))}
   catch(e){if(request!==benchCompareRequest)return;box.replaceChildren(el('div',{class:'state error'},'Could not compare: '+e.message))}}
 function benchCompareClose(){++benchCompareRequest;const box=$('b-compare');box.hidden=true;box.replaceChildren()}
-// loadFactory: agentd factory report for the metrics page's range (/api/factory).
+// loadFactory: agentd factory report for the Outcomes period (/api/factory).
 let factoryRequest=0;
 function factoryFrac(m,n){return m&&ixNum(m.found_so_far)!==null?m.found_so_far+' so far':!m||m.not_computable?'–':m[n]+'/'+m.of}
 // A figure an older server does not send reads "not measured", never 0.
@@ -5896,56 +5897,49 @@ function factoryLoad(l,zone){if(!l)return [];const days=l.days||[],max=l.max_wor
   const table=el('div',{class:'tablewrap'},el('table',{class:'fload'},el('thead',{},el('tr',{},el('th',{'data-tz':zone},'Day ('+zone+')'),el('th',{class:'num'},'Dispatched'),el('th',{class:'num'},'Worker min'),el('th',{class:'num'},'$'),el('th',{class:'num'},'Peak workers'))),
     el('tbody',{},days.map(d=>el('tr',{},el('td',{title:d.start||null},d.day),el('td',{class:'num'},d.dispatched),el('td',{class:'num'},Number(d.worker_minutes).toFixed(1)),el('td',{class:'num'},usd(d)),el('td',{class:d.peak_workers>max?'num bfail':'num',title:d.peak_workers>max?'above max_workers '+max:null},d.peak_workers))))));
   return [head,tiles,el('div',{class:'mcharts'},chart),table]}
-async function loadFactory(range){const request=++factoryRequest,sec=$('factory');
-  let q='since='+encodeURIComponent(range)+insScopeQ();
-  if(range==='dates'){if(!$('m-from').value){INS.f=null;INS.fErr='choose a start date';insDraw();return}q='since='+encodeURIComponent($('m-from').value)+insScopeQ();if($('m-to').value){const d=new Date($('m-to').value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);q+='&until='+d.toISOString().slice(0,10)}}
+async function loadFactory(q){const request=++factoryRequest,sec=$('factory');
   try{const r=await fetch(withTz('/api/factory?'+q),{cache:'no-store',headers:auth()});if(request!==factoryRequest)return;
     if(r.status===401){sec.hidden=true;$('ins-overview').hidden=true;return}
     if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);
     const f=await r.json();if(request!==factoryRequest)return;
     INS.f=f;INS.fErr='';$('ins-overview').hidden=false;insDraw();
     sec.hidden=false;$('n-factory').textContent=(f.total||{}).dispatched||0;$('f-body').replaceChildren(...factoryBody(f))}
-  catch(e){if(request!==factoryRequest)return;INS.f=null;INS.fErr=e.message;insDraw();sec.hidden=false;$('f-body').replaceChildren(el('div',{class:'state error'},'Could not load the factory report: '+e.message))}}
+  catch(e){if(request!==factoryRequest)return;INS.f=null;INS.fErr=e.message;INS.at=0;insDraw();sec.hidden=false;$('f-body').replaceChildren(el('div',{class:'state error'},'Could not load the factory report: '+e.message))}}
 function rangeSegments(id){const input=$(id);let group=$(id+'-segments');if(!group){group=el('div',{id:id+'-segments',class:'views',role:'group','aria-label':input.getAttribute('aria-label')});input.before(group);input.hidden=true}group.replaceChildren(...[...input.options].map(o=>el('button',{type:'button',class:o.value===input.value?'on':'','aria-pressed':String(o.value===input.value),onclick:()=>{input.value=o.value;input.dispatchEvent(new Event('change'))}},o.textContent)))}
 function validDates(from,to,note){const invalid=!!from.value&&!!to.value&&from.value>to.value;from.setAttribute('aria-invalid',String(invalid));to.setAttribute('aria-invalid',String(invalid));if(invalid){note.hidden=false;note.classList.add('error');note.textContent='Start date is after end date.'}return !invalid}
-async function loadMetrics(){rangeSegments('m-range');const request=++metricsRequest,sec=$('metrics'),range=$('m-range').value;metricsRead=Date.now();saveMetricsRoute();if(range==='dates'&&!validDates($('m-from'),$('m-to'),$('m-body'))){sec.hidden=false;return}INS.f=INS.m=null;INS.fErr=INS.mErr='';insDraw();loadBench();loadFactory(range);
-  let q='since='+encodeURIComponent(range);
-  if(range==='dates'){if(!$('m-from').value){INS.mErr='choose a start date';insCards();return}q='from='+encodeURIComponent($('m-from').value)+($('m-to').value?'&to='+encodeURIComponent($('m-to').value):'')}
-  try{const r=await fetch(withTz('/api/metrics?'+q),{cache:'no-store',headers:auth()});
+async function loadMetrics({q,pr,err},key){const request=++metricsRequest,sec=$('metrics');INS.key=key;INS.at=Date.now();INS.f=INS.m=null;INS.fErr=INS.mErr=err||'';
+  sec.hidden=$('factory').hidden=true;insDraw();if(err){factoryRequest++;benchRequest++;return}loadBench();loadFactory(q);
+  try{const r=await fetch(withTz('/api/metrics?'+pr),{cache:'no-store',headers:auth()});
     if(r.status===401){if(request===metricsRequest){sec.hidden=true;INS.mErr='needs the token or a login link';insCards()}return}
     if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);
     const m=await r.json();if(request!==metricsRequest)return;
     INS.m=m;INS.mErr='';insCards();
     sec.hidden=false;$('n-metrics').textContent=metricsNoPRs(m)?'':m.merged;$('m-body').replaceChildren(...metricsBody(m))}
-  catch(e){if(request!==metricsRequest)return;INS.mErr=e.message;insCards();metricsRead=0;sec.hidden=false;$('m-body').replaceChildren(el('div',{class:'state error'},'Could not load PR metrics: '+e.message))}}
-$('m-range').addEventListener('change',()=>{const dates=$('m-range').value==='dates';$('m-from').hidden=!dates;$('m-to').hidden=!dates;loadMetrics()});
-$('m-from').addEventListener('change',loadMetrics);$('m-to').addEventListener('change',loadMetrics);
+  catch(e){if(request!==metricsRequest)return;INS.mErr=e.message;insCards();INS.at=0;sec.hidden=false;$('m-body').replaceChildren(el('div',{class:'state error'},'Could not load PR metrics: '+e.message))}}
 // ins-scope: all work, the server's own (leased) or members' hosts (mirrored).
 function insScope(){const s=$('ins-scope');return s?s.value:''}
-function insScopeQ(){const v=insScope();return v?'&scope='+encodeURIComponent(v):''}
 // The scope is in every Insights address (scope=server|hosts), so a shared or reloaded
-// link keeps it; an address without one keeps the choice already made. A change read
-// from the address makes Metrics and Usage read again.
-function insScopeRead(r){const p=r&&r.params;if(!p||!p.has('scope'))return;const v=p.get('scope'),s=$('ins-scope');if(![...s.options].some(o=>o.value===v)||s.value===v)return;s.value=v;metricsRead=0}
+// link keeps it; an address without one keeps the choice already made.
+function insScopeRead(r){const p=r&&r.params;if(!p||!p.has('scope'))return;const v=p.get('scope'),s=$('ins-scope');if([...s.options].some(o=>o.value===v))s.value=v}
 // insScopePlace: the control goes beside the numbers it narrows on each view, says what it
 // leaves out, and the tabs carry it.
-const INS_SCOPE_NOTE={success:'Narrows Success, Cost and Usage.',usage:'Narrows Success, Cost and Usage.',metrics:'Narrows the cards, outcomes per week, failure classes, the table by agent and model, and Factory. PR metrics and bench rounds are not filtered by host.',history:'Narrows the finished tasks below.'};
+const INS_SCOPE_NOTE={success:'Narrows task outcomes and Factory, not the PR ledger or live activity.',usage:'Narrows usage and costs.',history:'Narrows the finished tasks below.'};
 function insScopePlace(view){const box=$('ins-scope-box');
-  if(IX_VIEWS.includes(view)){const c=$('ix-coverage');if(c.previousElementSibling!==box)c.before(box)}else if(view==='metrics'){if($('ins-overview').firstElementChild!==box)$('ins-overview').prepend(box)}
+  if(IX_VIEWS.includes(view)){const c=$('ix-coverage');if(c.previousElementSibling!==box)c.before(box)}
   else if(view==='history'){const c=$('h-clear');if(c.nextElementSibling!==box)c.after(box)}
   $('ins-scope-note').textContent=INS_SCOPE_NOTE[view]||'';insScopeTabs()}
 function insScopeTabs(){const v=insScope();for(const a of $('ins-tabs').querySelectorAll('a'))a.setAttribute('href','#insights/'+a.dataset.tab+(v?'?scope='+encodeURIComponent(v):''))}
-$('ins-scope').addEventListener('change',()=>{insScopeTabs();const tab=(location.hash.match(/insights\/(\w+)/)||[])[1]||'success';metricsRead=0;if(IX_VIEWS.includes(tab))ixLoad(true);else if(tab==='history')histRestart();else loadMetrics()});
+$('ins-scope').addEventListener('change',()=>{insScopeTabs();if(ROUTE.view==='history')histRestart();else ixUpdate()});
 // History: finished handoffs from /api/history, a page at a time. cursors holds
 // the cursor of each page up to this one, so Newer goes back to the same rows;
 // a change of filter starts again from the newest.
-// The overview at the top of Metrics (#485): four cards, outcomes per week as
+// The dispatched-task overview in Outcomes: four cards, outcomes per week as
 // stacked bars, failure classes and the table by agent and model. All of it is
 // the factory report (/api/factory) for the chosen period, except PR workflow
 // latency, from /api/metrics. A value with no data says "not measured", never 0.
 // A bar's part opens History filtered to that week and outcome: the finished
 // tasks behind it, as /api/history?outcome=&since=&until= lists them.
-const INS={f:null,m:null,fErr:'',mErr:''},INS_NONE='not measured';
+const INS={f:null,m:null,fErr:'',mErr:'',key:'',at:0},INS_NONE='not measured';
 const INS_OUT=[['accepted','Accepted'],['auto_completed','Auto completed'],['not_delivered','Not delivered'],['failed','Failed'],['false_accept','False accept']];
 function insOutName(k){const o=INS_OUT.find(x=>x[0]===k);return o?o[1]:k}
 // The fixed list of causes for a task not delivered (#1054), in the server's order.
@@ -6014,6 +6008,7 @@ function insAgents(rows){if(!rows||!rows.length)return [el('div',{class:'empty'}
     el('tbody',{},rows.map(r=>{const wt=r.wall_time||{},cells=[toolName(r.agent),r.model||'not recorded',String(r.tasks),String(r.accepted),first(r),wt.median_min===undefined?INS_NONE:Number(wt.median_min).toFixed(1),insTokens(r),insSpend(r)];
       return el('tr',{},cells.map((c,i)=>el('td',{class:i>1?'num':null,'data-label':head[i]},c)))}))))]}
 function insDraw(){insCards();const f=INS.f;
+  $('ins-period').hidden=!f;
   if(!f){const msg=INS.fErr?el('div',{class:'state error'},'Could not load the factory report: '+INS.fErr):el('div',{class:'state'},'Loading…');for(const id of ['ins-weeks','ins-classes','ins-causes','ins-agents'])$(id).replaceChildren(msg.cloneNode(true));$('ins-classes-n').textContent='';$('ins-causes-n').textContent='';return}
   $('ins-period').textContent=(f.since||'').slice(0,10)+' to '+(f.until||'').slice(0,10)+' ('+answerZone(f)+')';
   $('ins-weeks').replaceChildren(...insWeeks(f));$('ins-classes').replaceChildren(...insClasses(f.failure_classes));$('ins-causes').replaceChildren(...insCauses(f.total));$('ins-causes-tip').replaceChildren(infoTip(HELP.causes));$('ins-agents').replaceChildren(...insAgents(f.by_agent_model))}
@@ -6173,7 +6168,7 @@ function notifySettings(){
 // own keys), or with Ctrl, Cmd or Alt held (Ctrl+K is search's own). Every key has
 // a pointer twin: the rail for g, New task for n, the search button for / and
 // the account menu's Keyboard shortcuts (on a phone too) for ?.
-const KEYS_GO={i:['#inbox','Needs me (Tasks)'],b:['#issues','the board (Tasks)'],c:['#chat','Chat'],m:['#insights/metrics','Metrics']};
+const KEYS_GO={i:['#inbox','Needs me (Tasks)'],b:['#issues','the board (Tasks)'],c:['#chat','Chat'],m:['#insights/success','Outcomes (Insights)']};
 const KEYS_LIST=[[['?'],'Show this list of shortcuts'],...Object.entries(KEYS_GO).map(([k,[,name]])=>[['g',k],'Go to '+name]),[['n'],'New task'],[['/'],['Ctrl','K']],[['j'],'Next item in a list'],[['k'],'Previous item in a list'],[['Enter'],'Open the selected item'],[['Esc'],'Close a sheet, menu or panel']];
 const KEYS_ROWS='.ib-row,.kcard,.tm-row,.hrow,.working-table tbody tr,.chat-rowbox';
 let keysPrefix=0;
@@ -7936,7 +7931,7 @@ if(TOKEN)fetch('/api/auth',{cache:'no-store',headers:auth()}).then(r=>{if(r.stat
 else fetch('/api/auth',{cache:'no-store'}).then(r=>{if(r.status===204){COOKIE=true;lockState();refresh();const p=PAGES[ROUTE.item];if(p&&p.unlock)p.unlock(ROUTE)}}).catch(()=>{});
 if(!TOKEN&&/[?&]unlock\b/.test(location.search))unlockSheet();
 refresh();setInterval(refresh,10000);
-setInterval(()=>{if(!$('page-metrics').hidden)loadMetrics()},300000);
+setInterval(()=>{if(!$('page-success').hidden)ixUpdate(true)},INS_EVERY);
 // end:refresh
 // region:chat
 // chatCanSetGateway: the gateway dialog (gatewaySheet) is outside this region, which
@@ -8325,7 +8320,7 @@ document.addEventListener('click',e=>{if(CHAT.menu&&!e.target.closest('.chat-row
 // The latest answer is selected until a person picks another with its Sources button.
 const CHAT_SOURCE_KINDS={handoff:'task',pr:'pr',issue:'issue',run:'run',session:'session'},CHAT_SOURCE_RE=/\b(?:session|handoff|issue|pr|run)\/[A-Za-z0-9][A-Za-z0-9_/#.:-]*[A-Za-z0-9]/g;
 function chatSourceParse(id){const m=/^(session|handoff|issue|pr|run)\/(.+)$/.exec(String(id||''));if(!m)return null;const ref=m[2].replace(/-chunk-\d+$/,'');return {kind:m[1],ref,key:m[1]+'/'+ref}}
-function chatSourceHref(kind,ref){return kind==='handoff'&&ref?'#issues/'+encodeURIComponent(ref):(kind==='pr'||kind==='issue')&&ref.includes('#')?'#issues/'+ref.replace('#','/'):kind==='run'?'#insights/metrics':''}
+function chatSourceHref(kind,ref){return kind==='handoff'&&ref?'#issues/'+encodeURIComponent(ref):(kind==='pr'||kind==='issue')&&ref.includes('#')?'#issues/'+ref.replace('#','/'):kind==='run'?'#insights/success':''}
 function chatSourceText(snippet){const lines=String(snippet||'').split('\n').map(l=>l.trim()).filter(Boolean),h=lines.find(l=>/^#{1,6}\s/.test(l)),body=lines.find(l=>!/^#/.test(l))||'';return {title:h?h.replace(/^#+\s*/,''):'',note:body.replace(/^[-*]\s*/,'').slice(0,160)}}
 function chatSources(t){const out=new Map(),add=(id,extra)=>{const p=chatSourceParse(id);if(!p)return;const was=out.get(p.key);if(was){if(extra.cited)was.cited=true;if(extra.read)was.read=true;if(!was.title&&extra.title){was.title=extra.title;was.note=extra.note||''}return}out.set(p.key,{...p,title:'',note:'',read:false,cited:false,...extra})};
   for(const s of t.steps||[]){if(s.failed||s.result===undefined||s.result===null)continue;let d=null;try{d=JSON.parse(s.result)}catch(e){}

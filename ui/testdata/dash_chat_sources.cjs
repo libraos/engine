@@ -74,7 +74,7 @@ const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textCon
  if(phone){const d=doc.querySelector('dialog');assert(d&&d.querySelector('#chat-sources'),'on a phone Sources does not open in a sheet');}
  const src=[...doc.querySelectorAll('#chat-sources .chat-source')];
  assert.deepEqual(src.map(n=>n.dataset.kind+' '+n.dataset.ref),['handoff hof-469','pr libraos/core#475','run run-1','handoff hof-999']);
- assert.deepEqual(src.map(n=>n.getAttribute('href')),['#issues/hof-469','#issues/libraos/core/475','#insights/metrics','#issues/hof-999']);
+ assert.deepEqual(src.map(n=>n.getAttribute('href')),['#issues/hof-469','#issues/libraos/core/475','#insights/success','#issues/hof-999']);
  assert(src[0].textContent.startsWith('task · Handoff hof-469'));assert(src[0].textContent.includes('cited in the answer'));assert(src[1].textContent.includes('dash shell'));assert(src[2].textContent.includes('acme · base'));assert(src[2].textContent.includes('fail'));
  assert(src[3].textContent.includes('not among what it read'),'a cited record it did not read is not told apart');
  assert(doc.getElementById('chat-sources').textContent.includes('The records this answer read'));assert(doc.getElementById('chat-sources').textContent.includes('What ran today, and what failed?'));

@@ -1,6 +1,6 @@
-// Insights' Whose work filter says what it applies to (libraos/core#904 item 2).
-// The filter sits beside the cards it narrows (the factory overview on Metrics, the
-// Usage numbers, the History rows), is part of every Insights address (a shared or
+// Insights' Whose work filter says what it applies to.
+// The filter sits in the active view (Outcomes, Usage & cost or History),
+// is part of every Insights address (a shared or
 // reloaded link keeps it, the tabs and a week's outcome link carry it), and the PR
 // cards, which read the PR ledger, say they are not filtered by host. With no PR rows
 // for the period they say "No PRs recorded for this period" and link to repository
@@ -42,10 +42,12 @@ const hashParams=()=>new URLSearchParams(w.location.hash.split('?')[1]||'');
  await settle();assert(!errors.length,errors.join('\n'));
  // A link with a scope opens with it, and the factory report is read for it; the PR metrics never are.
  const sel=doc.getElementById('ins-scope');assert.equal(sel.value,'hosts','the scope in the link was dropped');
+ assert.equal(w.location.hash,'#insights/success?range=30d&scope=hosts');
  assert.equal(last('/api/factory').get('scope'),'hosts','factory read without the link\'s scope');
+ assert.equal(last('/api/insights').get('scope'),'hosts','outcomes read without the link\'s scope');
  assert(!last('/api/metrics').has('scope'),'PR metrics were sent a scope they ignore');
  // The filter sits beside the cards it narrows, not in the tab row that heads the PR cards too.
- const overview=doc.getElementById('ins-overview');assert(overview.contains(sel),'Whose work is not beside the factory cards');
+ assert(doc.getElementById('ix-bar').contains(sel),'Whose work is not in the Outcomes control row');
  assert(!doc.getElementById('ins-tabs').parentElement.querySelector(':scope > #ins-scope'),'Whose work still sits in the tab row');
  const box=sel.closest('[data-scope-box]');assert(box&&/Whose work/.test(box.textContent),'Whose work has no label');
  // PR cards say they read the PR ledger, not filtered by host.
@@ -62,6 +64,7 @@ const hashParams=()=>new URLSearchParams(w.location.hash.split('?')[1]||'');
  // Changing it puts it in the address.
  sel.value='server';sel.dispatchEvent(new w.Event('change'));await settle();
  assert.equal(hashParams().get('scope'),'server','the scope is not in the address: '+w.location.hash);assert.equal(last('/api/factory').get('scope'),'server');
+ assert.equal(last('/api/insights').get('scope'),'server');
  // Usage & cost and History read it from the address and hold the filter beside their own numbers;
  // an old Worker usage link lands on Usage & cost with its period and scope.
  await route('#insights/workers?range=30d&scope=hosts');assert.equal(sel.value,'hosts');assert.equal(last('/api/insights').get('scope'),'hosts','usage & cost without the old link\'s scope');assert.equal(last('/api/insights').get('since'),'30d');
