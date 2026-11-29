@@ -20,13 +20,14 @@ function series(since,until){if(/^\d{4}-\d\d-\d\d$/.test(since)){const a=Date.pa
     return Array.from({length:n},(_,i)=>{const d=new Date(a+i*86400e3).toISOString().slice(0,10);return {start:d+'T00:00:00+08:00',handoffs:i===0?2:0,attempts:i===0?1:0,input_tokens:0,output_tokens:0,cache_read_tokens:0,worker_minutes:0,usd:i===0?0.5:0,unpriced_attempts:0,running_attempts:0}})}
   const hourly=/h$/.test(since),n=hourly?parseInt(since):parseInt(since),step=hourly?3600e3:86400e3,last=hourly?END:Date.UTC(2026,10,19,16,0,0);
   return Array.from({length:n},(_,i)=>{const start=stamp(last-(n-1-i)*step),busy=mode==='full'&&(i===n-1||i===n-3);
-    const unpriced_attempts=busy&&i===n-1?1:0,running_attempts=mode==='full'&&i===n-2?1:0;
-    return {start,handoffs:busy?(i===n-1?3:1):0,attempts:busy?2:running_attempts,input_tokens:busy?5000:0,output_tokens:busy?400:0,cache_read_tokens:busy?3000:0,worker_minutes:busy?12.5:0,usd:busy?(i===n-1?1.5:0.25):0,unpriced_attempts,running_attempts}})}
+    const unpriced_attempts=busy?(i===n-1?1:2):0,running_attempts=mode==='full'&&i===n-2?1:0;
+    return {start,handoffs:busy?(i===n-1?3:1):0,attempts:busy?1+unpriced_attempts:running_attempts,input_tokens:busy?5000:0,output_tokens:busy?400:0,cache_read_tokens:busy?3000:0,worker_minutes:busy?12.5:0,usd:busy?(i===n-1?1.5:0.25):0,unpriced_attempts,running_attempts}})}
 function insights(q){answers++;const since=q.get('since')||'7d',s=series(since,q.get('until')),hourly=/h$/.test(since),sum=k=>s.reduce((a,p)=>a+p[k],0);
   const usage={attempts:sum('attempts'),input_tokens:sum('input_tokens'),output_tokens:sum('output_tokens'),cache_read_tokens:sum('cache_read_tokens'),cache_write_tokens:0,worker_minutes:sum('worker_minutes'),
     tasks_per_day:mode==='full'?[{day:'2026-11-20',start:'2026-11-20T00:00:00+08:00',handoffs:4}]:[],bucket:hourly?'hour':'day',series:s};
   usage.errors=mode==='full'?2:0;usage.errors_by_reason=mode==='full'?[{reason:'budget_stopped',attempts:2}]:[];
-  if(mode==='old'){delete usage.series;delete usage.bucket;delete usage.errors_by_reason}
+  usage.unpriced_models=sum('unpriced_attempts')?[{name:'helper-model',workers:2},{name:'model-<b>literal</b>',workers:1}]:[];
+  if(mode==='old'){delete usage.series;delete usage.bucket;delete usage.errors_by_reason;delete usage.unpriced_models}
   if(mode==='long'){usage.series=[];usage.series_note='the period is longer than 1000 days, the most the series cuts by day; the totals and tables cover it all'}
   return {since:s[0].start,until:stamp(END+3600e3),scope:'all',tz:ZONE,handoffs:sum('handoffs'),rules:{usage:'Fixture usage rule'},
     total:{handoffs:sum('handoffs'),cost:{usd:sum('usd'),lower_bound:sum('unpriced_attempts')+sum('running_attempts')>0,unpriced_attempts:sum('unpriced_attempts'),running_attempts:sum('running_attempts')},usage,coverage:{attempts:usage.attempts,priced:usage.attempts,with_tokens:usage.attempts,priced_pct:100,with_tokens_pct:100}},
@@ -52,6 +53,10 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);
  assert($('ix-from').hidden&&$('ix-to').hidden,'the date fields show before Dates is chosen');
  assert.equal(reads().at(-1).get('since'),'7d');
+ const unpriced=()=>doc.querySelector('#ix-usage [data-ix-unpriced-models]');
+ assert(unpriced(),'missing pricing guidance');
+ assert.equal(unpriced().textContent,'Models without prices: helper-model (2 workers), model-<b>literal</b> (1 worker). Set their prices in [budget.prices].');
+ assert(!unpriced().querySelector('b'),'a model name was interpreted as HTML');
  // Seven days: seven day buckets, labels the bucket's date on the answer's clock.
  let c=charts();assert(c,'no charts on Usage');assert.deepEqual([...c.querySelectorAll('[data-ix-chart]')].map(x=>x.dataset.ixChart),['tasks','tokens','cost']);
  assert.equal(c.querySelectorAll('[data-ix-chart="tasks"] [data-ix-bucket]').length,7);
@@ -74,17 +79,17 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  for(const r of c.querySelectorAll('rect[data-ix-part]'))assert(Number(r.getAttribute('height'))>0&&Number(r.getAttribute('y'))>=0,'a bar outside the chart');
  // Totals in the headings; cost with an unpriced attempt is a lower bound.
  assert.equal(c.querySelector('[data-ix-chart="tasks"] h4').textContent,'Tasks · 4');assert.equal(c.querySelector('[data-ix-chart="cost"] h4').textContent,'Cost · ≥ $1.75');
- assert(/A lower bound: 1 unpriced, 1 running attempts/.test(c.querySelector('[data-ix-chart="cost"] .ov-chart-note').textContent));
+ assert(/A lower bound: 3 unpriced, 1 running attempts/.test(c.querySelector('[data-ix-chart="cost"] .ov-chart-note').textContent));
  // Accessible: each chart is an image with a label, and a data table has every bucket.
  for(const svg of c.querySelectorAll('svg'))assert.equal(svg.getAttribute('role'),'img');
  assert(/^Tokens per hour, 24 hours in Asia\/Shanghai, 10\.8k in all\./.test(c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label')),c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label'));
  const table=doc.querySelector('#ix-usage [data-ix-series-table]');assert.equal(table.querySelector('h2').textContent,'By hour');assert.equal(table.querySelectorAll('tbody tr').length,24);
  assert.deepEqual([...table.querySelectorAll('tbody tr:last-child td')].map(t=>t.textContent),['2026-11-20 12:00','3','2','5.0k','3.0k','400','13 min','≥ $1.50']);
  const costs=[...table.querySelectorAll('tbody tr td:last-child')].map(td=>td.textContent);
- assert.deepEqual(costs,[...Array(21).fill('$0.00'),'$0.25','≥ $0.00','≥ $1.50']);
+ assert.deepEqual(costs,[...Array(21).fill('$0.00'),'≥ $0.25','≥ $0.00','≥ $1.50']);
  const tips=[...c.querySelectorAll('[data-ix-chart="cost"] [data-ix-bucket] title')].map(tooltip=>tooltip.textContent.split('\n').at(-1));
  assert.deepEqual(tips,costs.map(cost=>'USD: '+cost));
- assert(/lower bound: 1 unpriced, 1 running attempts/.test(table.querySelector('.colhead [data-tz]').textContent));
+ assert(/lower bound: 3 unpriced, 1 running attempts/.test(table.querySelector('.colhead [data-tz]').textContent));
  assert(!doc.querySelector('#ix-usage [data-ix-days]'),'tasks per day beside the By hour table');
  // Tables by user, project, tool and model with cost, tokens, minutes and errors; errors by end reason.
  assert.deepEqual([...doc.querySelectorAll('#ix-usage [data-ix-group]')].map(g=>g.dataset.ixGroup),['person','project','tool','model']);
@@ -97,6 +102,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert.equal(doc.querySelector('#ix-usage [data-ix-series-table] h2').textContent,'By day');assert.equal(doc.querySelectorAll('#ix-usage [data-ix-series-table] tbody tr').length,30);
  // Success shares the period with the same three choices, and draws no charts.
  w.location.hash='#insights/success?range=30d';await settle();assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);assert(!doc.querySelector('#ix-success [data-ix-charts]'),'charts on Success');
+ assert(!doc.querySelector('#ix-success [data-ix-unpriced-models]'),'pricing guidance on Success');
  // Old Cost and Worker usage links land on Usage & cost with their period.
  w.location.hash='#insights/cost?range=24h';await settle();assert(!$('page-usage').hidden,'#insights/cost does not open Usage & cost');assert(/^#insights\/usage\?range=24h/.test(w.location.hash),w.location.hash);assert.equal(reads().at(-1).get('since'),'24h');
  w.location.hash='#insights/workers?range=30d';await settle();assert(!$('page-usage').hidden,'#insights/workers does not open Usage & cost');assert(/^#insights\/usage\?range=30d/.test(w.location.hash),w.location.hash);assert.equal(reads().at(-1).get('since'),'30d');
@@ -106,10 +112,12 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert(c,'no charts section for an empty period');assert(!c.querySelector('svg'),'an empty period drew a chart');
  assert.equal(c.querySelector('[data-ix-charts-empty]').textContent,'Nothing in this period: no handoff was created and no worker attempt started.');
  assert(/No worker attempt ended in error/.test(doc.querySelector('#ix-usage [data-ix-errors]').textContent),'no errors is not said');
+ assert(!unpriced(),'pricing guidance with no unpriced models');
  // A period too long for the series says why.
  mode='long';await pick('30d');assert(/^No charts: the period is longer than 1000 days/.test(charts().querySelector('[data-ix-charts-empty]').textContent));
  // An older server with no series: no charts, the tables as before.
  mode='old';await pick('7d');assert(!charts(),'charts from an answer with no series');assert(doc.querySelector('#ix-usage [data-ix-group]'));
+ assert(!unpriced(),'pricing guidance from an answer with no unpriced_models');
  assert(!errors.length,errors.join('\n'));w.close();
  // Older links: range=28d and range=90d still open that period, shown as a choice while it is the period.
  for(const [old,n] of [['28d',28],['90d',90]]){mode='full';dom=open('#insights/usage?range='+old);w=dom.window;doc=w.document;await settle();
