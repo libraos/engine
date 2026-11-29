@@ -5587,6 +5587,9 @@ function ixByBucket(){const t=IX.data.total||{},u=t.usage||{},s=u.series;if(!Arr
 function ixErrors(){const u=(IX.data.total||{}).usage||{},rows=u.errors_by_reason;if(!Array.isArray(rows))return null;
   return el('section',{class:'runs','data-ix-errors':'','aria-labelledby':'ix-h-errors'},el('div',{class:'colhead'},el('h2',{id:'ix-h-errors'},'Errors by end reason'),el('span',{class:'n'},(ixNum(u.errors)||0)+' attempt'+(u.errors===1?'':'s'))),
     rows.length?el('div',{class:'tablewrap phone-rows'},el('table',{},el('thead',{},el('tr',{},el('th',{scope:'col'},'End reason'),el('th',{scope:'col',class:'num'},'Attempts'))),el('tbody',{},rows.map(x=>el('tr',{},el('td',{'data-label':'End reason',title:String(x.reason)},word(String(x.reason))),el('td',{'data-label':'Attempts',class:'num'},String(x.attempts))))))):el('div',{class:'empty'},'No worker attempt ended in error in this period.'))}
+function ixUnpricedModels(){const models=((IX.data.total||{}).usage||{}).unpriced_models;if(!Array.isArray(models)||!models.length)return null;
+  const names=models.map(({name,workers})=>name+' ('+workers+' worker'+(workers===1?'':'s')+')');
+  return el('p',{class:'mute ix-rule','data-ix-unpriced-models':''},'Models without prices: '+names.join(', ')+'. Set their prices in ',el('code',{},'[budget.prices]'),'.')}
 // ixCoverage: the line under the controls: the period, its handoffs, and how many attempts are priced and report tokens.
 function ixCoverage(){const c=$('ix-coverage');if(!IX.data){c.textContent='';return}const d=IX.data,cov=(d.total||{}).coverage||{},scope={all:'all work',server:'work leased through this server',hosts:'users’ own hosts'}[d.scope]||d.scope||'all work';
   c.textContent='Covers '+(d.handoffs??0)+' handoff'+(d.handoffs===1?'':'s')+' created '+ixDay(d.since)+' to '+ixDay(d.until)+' ('+scope+'). '+(cov.attempts?cov.attempts+' worker attempt'+(cov.attempts>1?'s':'')+': '+(cov.priced||0)+' priced ('+ixPct(cov.priced_pct)+'), '+(cov.with_tokens||0)+' with tokens ('+ixPct(cov.with_tokens_pct)+').':'No worker attempt in this period.')+' '+(((d.total||{}).usage||{}).bucket==='hour'?'Hours':'Days')+' are in '+answerZone(d)+'.';c.dataset.tz=answerZone(d)}
@@ -5597,6 +5600,7 @@ function ixDraw(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))ret
   const rules=IX.data.rules||{},rule=view==='usage'?[rules.cost,rules.usage].filter(Boolean).map(ixSentence).join('. '):rules[view];
   box.replaceChildren(...[IX.err?el('div',{class:'state error',role:'alert'},'Could not refresh: '+IX.err+'. Showing the last answer.'):null,
     el('div',{class:'ins-cards ix-cards','data-ix-cards':view},ixCards(view)),
+    view==='usage'?ixUnpricedModels():null,
     rule?el('p',{class:'mute ix-rule','data-ix-rule':view},'What these count: '+ixSentence(rule)+(rules.model?'. Model: '+ixSentence(rules.model):'')+'.'):null,
     view==='usage'?ixCharts():null,...(view==='usage'?IX_USAGE_GROUPS:IX_GROUPS).map(g=>ixTable(view,g)),view==='usage'?ixByBucket()||ixDays():null,view==='usage'?ixErrors():null,
     rules.coverage?el('p',{class:'mute ix-rule'},'Coverage: '+ixSentence(rules.coverage)+'.'):null].filter(Boolean))}
