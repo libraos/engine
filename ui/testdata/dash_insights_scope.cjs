@@ -62,9 +62,10 @@ const hashParams=()=>new URLSearchParams(w.location.hash.split('?')[1]||'');
  // Changing it puts it in the address.
  sel.value='server';sel.dispatchEvent(new w.Event('change'));await settle();
  assert.equal(hashParams().get('scope'),'server','the scope is not in the address: '+w.location.hash);assert.equal(last('/api/factory').get('scope'),'server');
- // Worker usage, Usage and History read it from the address and hold the filter beside their own numbers.
- await route('#insights/workers?range=30d&scope=hosts');assert.equal(sel.value,'hosts');assert.equal(last('/api/usage').get('scope'),'hosts','worker usage without the link\'s scope');
- assert(doc.getElementById('page-workers').contains(sel),'Whose work is not on Worker usage');
+ // Usage & cost and History read it from the address and hold the filter beside their own numbers;
+ // an old Worker usage link lands on Usage & cost with its period and scope.
+ await route('#insights/workers?range=30d&scope=hosts');assert.equal(sel.value,'hosts');assert.equal(last('/api/insights').get('scope'),'hosts','usage & cost without the old link\'s scope');assert.equal(last('/api/insights').get('since'),'30d');
+ assert(/^#insights\/usage\?/.test(w.location.hash),'the old Worker usage address stayed: '+w.location.hash);assert(doc.getElementById('page-usage').contains(sel),'Whose work is not on Usage & cost');
  await route('#insights/usage?range=7d&scope=server');assert.equal(sel.value,'server');assert.equal(last('/api/insights').get('scope'),'server','insights without the link\'s scope');assert.equal(last('/api/insights').get('since'),'7d');
  assert(doc.getElementById('ix-bar').contains(sel),'Whose work is not in Usage\'s control row');
  await route('#insights/history?scope=server');assert.equal(sel.value,'server');assert.equal(last('/api/history').get('scope'),'server','history without the link\'s scope');

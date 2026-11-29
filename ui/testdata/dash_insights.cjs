@@ -115,14 +115,14 @@ const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].
  // No data: "not measured" with the reason, never 0.
  factory=full();for(const k of ['autonomous_completion','first_pass','delivered','cost_per_accepted','interventions','not_delivered_causes','delivered_by_hand'])factory.total[k]={not_computable:'no dispatched handoff'};
  factory.by_week=[week('2026-10-15','2026-10-15T09:00:00Z','2026-10-22T09:00:00Z',{not_computable:'no dispatched handoff'})];factory.failure_classes={attempts:0,running:0,not_computable:'no dispatched handoff in the window has an ended worker attempt'};factory.by_agent_model=[];latency={n:0};
- w.eval("INS_READ.metrics=0;loadMetrics()");await settle();
+ w.eval('loadMetrics()');await settle();
  assert.deepEqual(cards().map(c=>c[1]),['not measured','not measured','not measured','not measured']);assert.deepEqual(cards().map(c=>c[2]),['no dispatched handoff','no dispatched handoff','no dispatched handoff','no PR merged in this period · PR ledger · not filtered by host']);
  assert(!/\$0\.00|NaN|undefined/.test(doc.getElementById('ins-overview').textContent),'no data read as a number: '+doc.getElementById('ins-overview').textContent);
  assert.equal(doc.querySelectorAll('#ins-weeks .ins-seg').length,0);assert(doc.querySelector('#ins-weeks .ins-noend'),'an empty chart says why');
  assert.equal(doc.querySelector('#ins-classes').textContent,'not measured: no dispatched handoff in the window has an ended worker attempt.');
  assert.equal(doc.querySelector('#ins-causes').textContent,'not measured: no dispatched handoff.');assert.equal(doc.querySelector('#ins-agents').textContent,'No dispatched task in this period.');
  // An older server sends no first_pass or delivered: those cards and tiles read "not measured", never 0.
- factory=full();delete factory.total.first_pass;delete factory.total.delivered;delete factory.total.not_delivered_causes;delete factory.total.delivered_by_hand;w.eval("INS_READ.metrics=0;loadMetrics()");await settle();
+ factory=full();delete factory.total.first_pass;delete factory.total.delivered;delete factory.total.not_delivered_causes;delete factory.total.delivered_by_hand;w.eval('loadMetrics()');await settle();
  assert.equal(doc.querySelector('#ins-causes').textContent,'not measured: this server does not report causes yet.');assert.equal(doc.getElementById('ins-causes-n').textContent,'');
  assert.deepEqual(cards().slice(0,2),[['First-pass rate','not measured','this server does not report it yet'],['Delivery rate','not measured','this server does not report it yet']]);
  const old=[...doc.querySelectorAll('#f-body .mtiles:not(.fload-avg) .mtile')].slice(1,3);assert.deepEqual(old.map(x=>x.children[0].textContent),['not measured','not measured']);
@@ -130,7 +130,7 @@ const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].
  // A factory failure says so; a public dash without the token hides the overview.
  factoryMode='broken';w.eval("loadFactory('30d')");await settle();assert(doc.getElementById('ins-weeks').textContent.includes('Could not load the factory report: ledger is locked'));assert.equal(cards()[0][2],'ledger is locked');
  factoryMode='denied';w.eval("loadFactory('30d')");await settle();assert(doc.getElementById('ins-overview').hidden,'the overview shows without access');
- factoryMode='ok';factory=full();latency={n:4,median_hours:5.25};w.eval("INS_READ.metrics=0;loadMetrics()");await settle();assert(!doc.getElementById('ins-overview').hidden);
+ factoryMode='ok';factory=full();latency={n:4,median_hours:5.25};w.eval('loadMetrics()');await settle();assert(!doc.getElementById('ins-overview').hidden);
  // A bar opens History filtered to its week and outcome, and the filter can be removed.
  const before=requests.length;await route(doc.querySelector('#ins-weeks .ins-week .ins-o-failed').getAttribute('href'));
  assert(!doc.getElementById('page-history').hidden,'the bar did not open the task list');
@@ -139,20 +139,20 @@ const cells=sel=>[...doc.querySelectorAll(sel+' tbody tr')].map(r=>[...r.cells].
  const chip=doc.getElementById('h-outcome');assert(!chip.hidden);assert.equal(chip.textContent,'Failed · week of 2026-10-15 ×');assert(!doc.getElementById('h-clear').hidden,'Clear hidden while filtered');
  assert(doc.getElementById('h-rows').textContent.includes('Fix the flaky test'));
  chip.click();await settle();assert(chip.hidden);const after=requests.filter(r=>r.startsWith('/api/history?')).pop();assert(!new URL('http://x'+after).searchParams.has('outcome'),'the outcome stayed after removing it');assert(!w.location.hash.includes('outcome='));
- // No second panel: Success, Cost and Usage are tabs at the top of the page, Metrics, History and Worker usage under More, Metrics' beside its period picker.
- const TABS=[['success','Success'],['cost','Cost'],['usage','Usage'],['metrics','Metrics'],['history','History'],['workers','Worker usage']];
+ // No second panel: Success, Usage & cost, Metrics and History are tabs at the top of the page, Metrics' beside its period picker.
+ const TABS=[['success','Success'],['usage','Usage & cost'],['metrics','Metrics'],['history','History']];
  assert.equal(w.eval("PAGES.insights.panel"),false,'Insights still has a second panel');assert(!doc.getElementById('panel-insights').children.length,'the Insights panel element is not empty');
  const tabsAt=async v=>{await route('#insights/'+v);const t=doc.getElementById('ins-tabs');assert(!doc.getElementById('side').contains(t),'the tabs are in the panel');
   assert(doc.body.classList.contains('no-panel'));assert.deepEqual([...t.querySelectorAll('a')].map(a=>[a.getAttribute('href'),a.textContent,a.getAttribute('aria-current')]),TABS.map(([k,l])=>['#insights/'+k,l,k===v?'page':null]));assert(!t.querySelector('[data-tabs-more]')&&!/More:/.test(t.textContent),'a More: label sits among the tabs');assert.deepEqual([...t.children].map(a=>a.tagName),TABS.map(()=>'A'),'the tabs are not one plain row');return t};
  let t=await tabsAt('metrics');assert.equal(t.parentElement.id,'ins-head','Metrics\' tabs are not beside the period picker');assert(t.parentElement.querySelector('#m-range'));
- for(const v of ['success','cost','usage','workers']){t=await tabsAt(v);assert.equal(t.parentElement.id,'page-'+v);assert.equal(t.parentElement.firstElementChild,t,v+'\'s tabs are not at the top')}
+ for(const v of ['success','usage']){t=await tabsAt(v);assert.equal(t.parentElement.id,'page-'+v);assert.equal(t.parentElement.firstElementChild,t,v+'\'s tabs are not at the top')}
  t=await tabsAt('history');assert.equal(t.parentElement.id,'page-history');assert.equal(t.parentElement.firstElementChild,t,'History\'s tabs are not at the top');
  // PR workflow latency: a slow /api/metrics shows Loading, then the value; it never stays loading.
- await route('#insights/metrics');metricsDelay=200;latency={n:3,median_hours:0.48};w.eval("INS_READ.metrics=0;loadMetrics()");await settle();
+ await route('#insights/metrics');metricsDelay=200;latency={n:3,median_hours:0.48};w.eval('loadMetrics()');await settle();
  assert.deepEqual(cards()[3],['PR workflow latency','…','Loading…']);
  await new Promise(r=>setTimeout(r,300));await settle();assert.deepEqual(cards()[3],['PR workflow latency','0.5 h','open to merge, median · 3 merged PRs · PR ledger · not filtered by host']);metricsDelay=0;
  // Dates with no start date read nothing, and the cards say so instead of Loading.
- w.eval("$('m-range').value='dates';$('m-from').value='';INS_READ.metrics=0;loadMetrics()");await settle();
+ w.eval("$('m-range').value='dates';$('m-from').value='';loadMetrics()");await settle();
  assert(cards().every(c=>c[1]!=='…'&&c[2]!=='Loading…'),'a card stays loading with no start date: '+JSON.stringify(cards()));assert.equal(cards()[3][2],'choose a start date');
  assert(!errors.length,errors.join('\n'));
  console.log('dash_insights: ok');process.exit(0);

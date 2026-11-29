@@ -32,7 +32,6 @@ const metrics=()=>({tasks:{all:1,accepted:0,failed:0,undecided:1},outcomes:{auto
  workflow:{latency:{open_to_merge:lat,open_to_first_review:lat,first_review_to_merge:lat},task_execution_time:{...rate,running:0}},reference:{ai_only_commit_rate:rate,infra_failure_rate:rate},cost:{prs:0},coverage:{covered:true},merged:1,
  chart:Object.assign({unit:'day',opened:1,points:[{start:'2026-11-25',start_at:'2026-11-25T00:00:00+08:00',opened:1,merged:1,costed:0,missing:1,floors:0,usd:0}]},answerTz?{tz:answerTz}:{})});
 const insights=()=>({since:'2026-10-28T00:00:00+08:00',until:'2026-11-25T10:30:05+08:00',scope:'all',handoffs:1,total:{coverage:{attempts:0},usage:{attempts:0,tasks_per_day:[{day:'2026-11-25',start:'2026-11-25T00:00:00+08:00',handoffs:1}]},success:{},cost:{}},by_person:[],by_model:[],by_project:[],rules:{}});
-const usage=()=>({from:'2026-10-26T00:00:00+08:00',to:'2026-11-25T10:30:05+08:00',totals:{workers:1,tokens:10,usd:0.5},daily:[{name:'2026-11-25',start:'2026-11-25T00:00:00+08:00',workers:1,tokens:10,usd:0.5}],by_user:[],by_project:[],by_tool:[],by_model:[],errors:[]});
 const history=()=>({rows:[{id:'hof-1',state:'done',goal:'Fix the flaky test',updated:AT}],total:1,groups:1,next:null,limit:50,facets:{states:['done'],sources:[],creators:[]}});
 const json=b=>({ok:true,status:200,json:async()=>JSON.parse(JSON.stringify(b)),text:async()=>JSON.stringify(b)});
 const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
@@ -49,7 +48,6 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   if(p==='/api/factory')return json(zoned(factory()));
   if(p==='/api/metrics')return json(zoned(metrics()));
   if(p==='/api/insights')return json(zoned(insights()));
-  if(p==='/api/usage')return json(zoned(usage()));
   if(p==='/api/history')return json(zoned(history()));
   if(p==='/api/team')return json(u.searchParams.has('member')?zoned({kind:'member',name:'ann',member:{role:'owner'},from:AT,to:AT,period:{states:{}},grants:[],nodes:[],devices:[],activity:[]}):{members:[{name:'ann',role:'owner'}],roles:[],problems:[],handoff_roles:{}});
   if(p==='/api/bench')return json({rounds:[]});
@@ -59,7 +57,7 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
 const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<6;i++)await tick()},route=async h=>{w.location.hash=h;await settle()};
 const $=id=>doc.getElementById(id);
 // Every day and week endpoint, and whether it was asked with the viewer's zone.
-const DAY_APIS=['/api/dash','/api/load','/api/overview/series','/api/factory','/api/metrics','/api/insights','/api/usage','/api/history','/api/team?member'];
+const DAY_APIS=['/api/dash','/api/load','/api/overview/series','/api/factory','/api/metrics','/api/insights','/api/history','/api/team?member'];
 const asked=api=>requests.filter(r=>api==='/api/team?member'?r.path==='/api/team'&&r.params.has('member'):r.path===api);
 const openTable=async kind=>{const d=$('ov-body').querySelector('[data-ov-chart="'+kind+'"] details');d.open=true;d.dispatchEvent(new w.Event('toggle'));await tick();return d};
 // visible: the page's text, its scripts and tooltips (title) aside.
@@ -88,7 +86,6 @@ async function visitAll(){
  assert(/your time zone/.test($('h-from').getAttribute('aria-label')),$('h-from').getAttribute('aria-label'));
  // (2) Figures name the zone the server answered with.
  assert.equal($('ins-period').textContent.endsWith(' ('+TZ+')'),true,$('ins-period').textContent);
- assert.equal($('u-day-h').textContent,'Day ('+TZ+')');
  assert.equal(doc.querySelector('.fload thead th').textContent,'Day ('+TZ+')');
  assert.equal(doc.querySelector('#factory .mchart-title').textContent,'Dispatched and peak workers, per day ('+TZ+')');
  assert.equal(doc.querySelector('#m-body .mtable thead th').textContent,'Day ('+TZ+')');
@@ -119,11 +116,10 @@ async function visitAll(){
  // No time on the page is shown as UTC: the word is only in tooltips.
  assert(!/\bUTC\b/.test(visible()),'UTC shown on the page: '+(visible().match(/.{0,60}\bUTC\b.{0,30}/)||[''])[0]);
  // (4) An older server that sends no tz: the page keeps working and labels its day figures UTC.
- answerTz=null;w.eval('INS_READ.metrics=INS_READ.workers=0;IX.at=0');
+ answerTz=null;w.eval('metricsRead=0;IX.at=0');
  await route('#insights/metrics');assert(errors.length===0,errors.join('\n'));
  assert($('ins-period').textContent.endsWith(' (UTC)'),$('ins-period').textContent);
  assert.equal(doc.querySelector('.fload thead th').textContent,'Day (UTC)');assert.equal(doc.querySelector('#m-body .mtable thead th').textContent,'Day (UTC)');
- await route('#insights/workers');assert.equal($('u-day-h').textContent,'Day (UTC)');
  await route('#insights/usage');assert.equal(doc.querySelector('[data-ix-days] [data-tz]').textContent,'handoffs created, days in UTC');
  await route('#overview');w.eval('OV_SERIES.at=0;LOAD.at=0;ovPoll(true)');await settle();
  assert.equal($('ov-body').querySelector('[data-ov-day-tz]').textContent,'since midnight (UTC) · ');

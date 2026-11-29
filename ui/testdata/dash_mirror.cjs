@@ -45,13 +45,13 @@ const evalJS=s=>w.eval(s);
  const rows=[...doc.querySelectorAll('#page-history .hrow, .hrow')];assert(rows.length>=2,'history rows not drawn');
  const m=rows.find(r=>r.dataset.ref==='hof-m2');assert(m&&m.querySelector('.host-tag'),'the mirrored history row has no host label');
  assert(!rows.find(r=>r.dataset.ref==='hof-3').querySelector('.host-tag'),'the own history row has a host label');
- // Whose work: scope goes to history, then usage and factory.
+ // Whose work: scope goes to history, then Usage & cost and factory.
  const sel=doc.getElementById('ins-scope');assert(sel,'no Whose work select');assert(doc.getElementById('page-history').contains(sel),'Whose work is not on the History view');
  let before=requests.length;sel.value='hosts';sel.dispatchEvent(new w.Event('change'));await settle();
  const hist=requests.slice(before).filter(r=>r.startsWith('/api/history?')).pop();assert(hist,'no history request after the scope changed');
  assert.equal(new URL('http://x'+hist).searchParams.get('scope'),'hosts');
- w.location.hash='#insights/workers';await settle();
- const usage=requests.filter(r=>r.startsWith('/api/usage?')).pop();assert(usage&&new URL('http://x'+usage).searchParams.get('scope')==='hosts','usage without scope: '+usage);
+ w.location.hash='#insights/usage';await settle();
+ const usage=requests.filter(r=>r.startsWith('/api/insights?')).pop();assert(usage&&new URL('http://x'+usage).searchParams.get('scope')==='hosts','usage without scope: '+usage);
  w.location.hash='#insights/metrics';await settle();
  const fac=requests.filter(r=>r.startsWith('/api/factory?')).pop();assert(fac&&new URL('http://x'+fac).searchParams.get('scope')==='hosts','factory without scope: '+fac);
  sel.value='';sel.dispatchEvent(new w.Event('change'));await settle();

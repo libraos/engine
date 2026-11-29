@@ -42,19 +42,19 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   return {ok:status<300,status,json:async()=>JSON.parse(JSON.stringify(body)),text:async()=>JSON.stringify(body)}}}});
 const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<6;i++)await tick()},route=async h=>{w.location.hash=h;await settle()};
 const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>new URL('http://x'+r.slice(4)).searchParams);
-const shown=()=>['success','cost','usage'].map(v=>doc.getElementById('page-'+v)).find(p=>!p.hidden)||doc;
+const shown=()=>['success','usage'].map(v=>doc.getElementById('page-'+v)).find(p=>!p.hidden)||doc;
 const card=k=>{const c=shown().querySelector('[data-ix-card="'+k+'"]');return c&&[c.querySelector('b').textContent,c.querySelector('.ins-note').textContent]};
 const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr')].map(r=>[...r.children].map(td=>td.textContent));
 (async()=>{
  await settle();assert(!errors.length,errors.join('\n'));
- // Bare #insights opens Success, read once for 28 days and all work.
+ // Bare #insights opens Success, read once for 7 days and all work.
  assert(!doc.getElementById('page-success').hidden,'#insights does not open Success');assert.equal(doc.querySelector('#ins-tabs a[aria-current="page"]').dataset.tab,'success');
- assert.equal(reads().length,1,'read more than once');assert.equal(reads()[0].get('since'),'28d');assert(!reads()[0].has('scope'),'all work sent a scope');
- assert.deepEqual([...doc.querySelectorAll('#ins-tabs > a')].map(a=>a.textContent),['Success','Cost','Usage','Metrics','History','Worker usage']);
+ assert.equal(reads().length,1,'read more than once');assert.equal(reads()[0].get('since'),'7d');assert(!reads()[0].has('scope'),'all work sent a scope');
+ assert.deepEqual([...doc.querySelectorAll('#ins-tabs > a')].map(a=>a.textContent),['Success','Usage & cost','Metrics','History']);
  // One control row: period and Whose work, above the tab's numbers, and the coverage line.
  const bar=doc.getElementById('ix-bar');assert(doc.getElementById('page-success').contains(bar));assert(bar.contains(doc.getElementById('ins-scope')),'Whose work is not beside the period');
  const coverage=doc.getElementById('ix-coverage').textContent;
- assert(/Covers 5 handoffs created 2026-10-21 to 2026-11-18 \(all work\)/.test(coverage),coverage);assert(/6 worker attempts: 5 priced \(83\.3%\), 6 with tokens \(100%\)/.test(coverage),coverage);
+ assert(/Covers 5 handoffs created 2026-11-11 to 2026-11-18 \(all work\)/.test(coverage),coverage);assert(/6 worker attempts: 5 priced \(83\.3%\), 6 with tokens \(100%\)/.test(coverage),coverage);
  // Success: rates as n of of, a figure not computed says not measured with its reason, never 0.
  assert.deepEqual(card('autonomous'),['75%','3 of 4 · accepted with no intervention']);assert.deepEqual(card('delivered'),['80%','4 of 5 · accepted, merged or confirmed']);
  assert.deepEqual(card('false_accept'),['0 so far','of 3 accepted · clean ones confirmed from 2026-11-30'],'a recent period reads not measured');
@@ -70,19 +70,21 @@ const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr
  assert(!doc.querySelector('#page-success img'),'a name became markup');
  assert.equal(doc.querySelector('[data-ix-known="person"]').textContent,'4 of 5 handoffs name a user','the group does not say its coverage');
  assert(/No handoff in this period/.test(doc.querySelector('[data-ix-group="project"]').textContent),'an empty group is not said');
- // Cost: a lower bound with an unpriced attempt, per accepted with p90, fully loaded.
- await route('#insights/cost');assert(!doc.getElementById('page-cost').hidden);assert(doc.getElementById('page-cost').contains(bar),'the control row did not follow to Cost');
+ // Usage & cost (an old Cost link lands there): a lower bound with an unpriced attempt, per
+ // accepted with p90, fully loaded, then tokens, minutes and tasks per day.
+ await route('#insights/cost');assert(!doc.getElementById('page-usage').hidden,'#insights/cost does not open Usage & cost');assert(doc.getElementById('page-usage').contains(bar),'the control row did not follow to Usage & cost');
+ assert(/^#insights\/usage/.test(w.location.hash),'the address still says cost: '+w.location.hash);
  assert.equal(reads().length,1,'changing tab read again');
  assert.deepEqual(card('spend'),['≥ $12.50','1 unpriced attempt: a lower bound']);assert.deepEqual(card('per_accepted'),['$2.25','median · p90 $4.00']);assert.equal(card('fully_loaded')[0],'≥ $4.17');
- const pc=rows('person');assert.equal(pc[0][2],'≥ $10.00');assert.equal(pc[1][3],'not measured');assert.equal(pc[0][5],'75% (3 of 4)');
- // Usage: tokens, minutes, tasks per day.
- await route('#insights/usage');assert(!doc.getElementById('page-usage').hidden);
+ const pc=rows('person');assert.equal(pc[0][3],'≥ $10.00');assert.equal(pc[1][4],'not measured');assert.equal(pc[0][10],'75% (3 of 4)');
+ assert(!doc.getElementById('page-usage').hidden);
  assert.deepEqual(card('input'),['2.5M','cache inside; 1.8M cache read']);assert.deepEqual(card('minutes'),['1h 35m','of ended attempts']);assert.equal(card('per_day')[0],'2.5');
- assert.deepEqual(rows('model')[0],['model-x','6','2.5M','42.0k','1.8M','1h 35m','100% (6 of 6)']);
+ assert.deepEqual(rows('model')[0],['model-x','4','6','≥ $12.50','$2.25 median','2.5M','42.0k','1.8M','1h 35m','—','83.3% (5 of 6)','100% (6 of 6)']);
  assert.deepEqual([...doc.querySelectorAll('[data-ix-days] tbody tr')].map(r=>r.textContent),['2026-11-163','2026-11-172']);
  // The period and the scope: one change reads once for the three, and goes in the address.
- const range=doc.getElementById('ix-range');range.value='7d';range.dispatchEvent(new w.Event('change'));await settle();
- assert.equal(reads().at(-1).get('since'),'7d');assert(/range=7d/.test(w.location.hash),'the period is not in the address: '+w.location.hash);
+ const range=doc.getElementById('ix-range');range.value='30d';range.dispatchEvent(new w.Event('change'));await settle();
+ assert.equal(reads().at(-1).get('since'),'30d');assert(/range=30d/.test(w.location.hash),'the period is not in the address: '+w.location.hash);
+ range.value='7d';range.dispatchEvent(new w.Event('change'));await settle();assert.equal(reads().at(-1).get('since'),'7d');
  const sel=doc.getElementById('ins-scope');sel.value='hosts';sel.dispatchEvent(new w.Event('change'));await settle();
  assert.equal(reads().at(-1).get('scope'),'hosts');assert(/scope=hosts/.test(w.location.hash));assert(/\(users’ own hosts\)/.test(doc.getElementById('ix-coverage').textContent));
  const n=reads().length;await route('#insights/success?range=7d&scope=hosts');assert.equal(reads().length,n,'the same period and scope read again');
