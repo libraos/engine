@@ -274,6 +274,32 @@ if(process.env.DASH_UI_PHONE==='1')w.document.querySelector('#panel-toggle').sty
  assert.equal(statusOf({state:'done'},{check_result:'passed',prs:[{repo:'o/r',number:7,state:'MERGED'}]}).text,'Finished and merged.');assert.equal(statusOf({state:'done'},{}).text,'Finished.');
  assert.equal(statusOf({state:'done'},{check_result:'failed: exit 1'}).text,'Not finished: its checks failed.');assert.equal(statusOf({state:'done'},{end_reason:'budget_stopped'}).text,'Not finished: it ran out of its time or money budget.');assert.equal(statusOf({state:'done'},{end_reason:'budget_stopped'}).next,'Look at why it stopped.');
  assert.equal(statusOf({state:'cancelled'},{}).text,'Cancelled.');assert.equal(statusOf({state:'declined'},{}).text,'Declined.');
+ // libraos/engine#106: a passed check with work remaining keeps the check but reads Delivery incomplete, with no merge advice,
+ // whether the remaining work comes from the card, the result or the snapshot's row; a failed check still reads as failed.
+ {const rem=statusOf({state:'done',remaining:'the docs page'},{check_result:'passed',prs:[{repo:'o/r',number:7,state:'OPEN'}]});
+  assert.equal(rem.text,'Delivery incomplete: work remains. Its checks passed.');assert.equal(rem.ok,'warn');assert.equal(rem.next,'Work remains: the docs page');assert(!rem.pr,'work remaining must not point at a merge');
+  assert.equal(statusOf({state:'done'},{check_result:'passed',remaining:'the docs page'}).text,'Delivery incomplete: work remains. Its checks passed.');
+  assert.equal(statusOf({state:'done'},{check_result:'passed',remaining:'  '}).text,'Finished. Its checks passed.','blank remaining is no work remaining');
+  assert.equal(statusOf({state:'done',remaining:'x'},{check_result:'passed',prs:[{repo:'o/r',number:7,state:'MERGED'}]}).text,'Merged, but the delivery is incomplete. Its checks passed.');
+  assert.equal(statusOf({state:'done',remaining:'x'},{check_result:'failed: exit 1'}).text,'Not finished: its checks failed.');
+  const body=evalJS("chatResultBody({id:'hof-rem',state:'done',remaining:'the docs page'},{goal:'G',check_result:'passed',summary:'Did most.',prs:[{repo:'o/r',number:7,state:'OPEN'}]})");
+  const status=body.querySelector('.chat-result-status');assert(status.classList.contains('is-warn'),'incomplete delivery is not marked');assert(!status.classList.contains('is-ok'));
+  assert(!/merge/i.test(status.textContent),'status advises merging with work remaining');
+  assert.equal(body.querySelector('.chat-result-next').textContent,'Work remains: the docs page');assert(!/merge/i.test(body.querySelector('.chat-result-next').textContent),'next step advises merging with work remaining');
+  const tech=body.querySelector('details.chat-result-tech');assert(tech.textContent.includes('Remaining')&&tech.textContent.includes('the docs page'),'technical details lack what remains');assert(/Checkpassed/i.test(tech.textContent),'check result lost with work remaining');
+  const css=[...w.document.querySelectorAll('style')].map(n=>n.textContent).join('\n');assert(/\.chat-result-status\.is-warn\{color:var\(--amber\)\}/.test(css),'no style for an incomplete delivery');
+  const card=evalJS("chatWorkerCard({id:'hof-rem',goal:'G',state:'done',remaining:'the docs page',result:{check_result:'passed',end_reason:'done'}})");assert(card.textContent.includes('Finished · checks passed · work remaining'),'card hides the work remaining: '+card.textContent);
+  const plainCard=evalJS("chatWorkerCard({id:'hof-plain',goal:'G',state:'done',result:{check_result:'passed',end_reason:'done'}})");assert(!plainCard.textContent.includes('work remaining'));}
+ {const body=evalJS(`(()=>{
+    const snapshot=lastDash,card={id:'hof-snapshot-rem',state:'done'};
+    try{
+      lastDash={...snapshot,handoff_list:[...(snapshot.handoff_list||[]),{...card,remaining:'the migration guide'}]};
+      return chatResultBody(card,{check_result:'passed',prs:[{repo:'o/r',number:7,state:'OPEN'}]});
+    }finally{lastDash=snapshot}
+  })()`);
+  const status=body.querySelector('.chat-result-status').textContent.trim();
+  assert.equal(status,'! Delivery incomplete: work remains. Its checks passed.','snapshot-only remaining work must prevent merge advice: '+status);
+  const next=body.querySelector('.chat-result-next');assert.equal(next.textContent,'Work remains: the migration guide');assert(!next.querySelector('a'),'snapshot-only remaining work must not link to a merge');}
  // An older run has no summary: its final message's first paragraph stands in.
  {const plain=evalJS("(()=>{const h=CHAT.handoffs[0]||{id:'hof-chat',state:'done'};return chatResultBody({id:'hof-chat',state:'done'},{goal:'G',final:'First para.\\n\\nSecond para.',check_result:'failed: exit 1'})})()");const sec=[...plain.querySelectorAll(':scope > section')].map(n=>n.textContent).join('|');assert(sec.includes('First para.')&&!sec.includes('Second para.'),'fallback is not the first paragraph');assert(plain.querySelector('.chat-result-status.is-bad'))}
 assert.equal(resultView.querySelectorAll('.chat-output-files button').length,3,'result view lost its files');
