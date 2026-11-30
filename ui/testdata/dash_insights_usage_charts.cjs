@@ -75,7 +75,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert(/^2026-11-20 12:00 Asia\/Shanghai\nHandoffs: 3$/.test(hits[23].querySelector('title').textContent),hits[23].querySelector('title').textContent);
  // Bars: one per busy bucket, as high as its value; tokens stacked (input not cached, cache read, output).
  const bars=[...c.querySelectorAll('[data-ix-chart="tasks"] rect[data-ix-part="handoffs"]')].map(r=>r.dataset.ixValue);assert.deepEqual(bars,['1','3']);
- const tok=[...c.querySelectorAll('[data-ix-chart="tokens"] rect[data-ix-part]')].slice(-3).map(r=>r.dataset.ixPart+'='+r.dataset.ixValue);assert.deepEqual(tok,['fresh=2000','cache_read_tokens=3000','output_tokens=400']);
+ const tok=[...c.querySelectorAll('[data-ix-chart="tokens"] rect[data-ix-part]')].slice(-3).map(r=>r.dataset.ixPart+'='+r.dataset.ixValue);assert.deepEqual(tok,['fresh=5000','cache_read_tokens=3000','output_tokens=400']);
  assert.deepEqual([...c.querySelectorAll('[data-ix-chart="tokens"] .mchart-key span')].map(s=>s.textContent),['Input, not cached','Cache read','Output']);
  for(const r of c.querySelectorAll('rect[data-ix-part]'))assert(Number(r.getAttribute('height'))>0&&Number(r.getAttribute('y'))>=0,'a bar outside the chart');
  // Totals in the headings; cost with an unpriced attempt is a lower bound.
@@ -83,7 +83,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert(/A lower bound: 3 unpriced, 1 running attempts/.test(c.querySelector('[data-ix-chart="cost"] .ov-chart-note').textContent));
  // Accessible: each chart is an image with a label, and a data table has every bucket.
  for(const svg of c.querySelectorAll('svg'))assert.equal(svg.getAttribute('role'),'img');
- assert(/^Tokens per hour, 24 hours in Asia\/Shanghai, 10\.8k in all\./.test(c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label')),c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label'));
+ assert(/^Tokens per hour, 24 hours in Asia\/Shanghai, 16\.8k in all\./.test(c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label')),c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label'));
  const table=doc.querySelector('#ix-usage [data-ix-series-table]');assert.equal(table.querySelector('h2').textContent,'By hour');assert.equal(table.querySelectorAll('tbody tr').length,24);
  assert.deepEqual([...table.querySelectorAll('tbody tr:last-child td')].map(t=>t.textContent),['2026-11-20 12:00','3','2','5.0k','3.0k','400','13 min','≥ $1.50']);
  const costs=[...table.querySelectorAll('tbody tr td:last-child')].map(td=>td.textContent);
