@@ -290,6 +290,16 @@ if(process.env.DASH_UI_PHONE==='1')w.document.querySelector('#panel-toggle').sty
   const css=[...w.document.querySelectorAll('style')].map(n=>n.textContent).join('\n');assert(/\.chat-result-status\.is-warn\{color:var\(--amber\)\}/.test(css),'no style for an incomplete delivery');
   const card=evalJS("chatWorkerCard({id:'hof-rem',goal:'G',state:'done',remaining:'the docs page',result:{check_result:'passed',end_reason:'done'}})");assert(card.textContent.includes('Finished · checks passed · work remaining'),'card hides the work remaining: '+card.textContent);
   const plainCard=evalJS("chatWorkerCard({id:'hof-plain',goal:'G',state:'done',result:{check_result:'passed',end_reason:'done'}})");assert(!plainCard.textContent.includes('work remaining'));}
+ {const body=evalJS(`(()=>{
+    const snapshot=lastDash,card={id:'hof-snapshot-rem',state:'done'};
+    try{
+      lastDash={...snapshot,handoff_list:[...(snapshot.handoff_list||[]),{...card,remaining:'the migration guide'}]};
+      return chatResultBody(card,{check_result:'passed',prs:[{repo:'o/r',number:7,state:'OPEN'}]});
+    }finally{lastDash=snapshot}
+  })()`);
+  const status=body.querySelector('.chat-result-status').textContent.trim();
+  assert.equal(status,'! Delivery incomplete: work remains. Its checks passed.','snapshot-only remaining work must prevent merge advice: '+status);
+  const next=body.querySelector('.chat-result-next');assert.equal(next.textContent,'Work remains: the migration guide');assert(!next.querySelector('a'),'snapshot-only remaining work must not link to a merge');}
  // An older run has no summary: its final message's first paragraph stands in.
  {const plain=evalJS("(()=>{const h=CHAT.handoffs[0]||{id:'hof-chat',state:'done'};return chatResultBody({id:'hof-chat',state:'done'},{goal:'G',final:'First para.\\n\\nSecond para.',check_result:'failed: exit 1'})})()");const sec=[...plain.querySelectorAll(':scope > section')].map(n=>n.textContent).join('|');assert(sec.includes('First para.')&&!sec.includes('Second para.'),'fallback is not the first paragraph');assert(plain.querySelector('.chat-result-status.is-bad'))}
 assert.equal(resultView.querySelectorAll('.chat-output-files button').length,3,'result view lost its files');
