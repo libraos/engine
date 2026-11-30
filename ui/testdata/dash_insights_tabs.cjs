@@ -19,7 +19,7 @@ const soFar={not_computable:soFarMsg,message:soFarMsg,found_so_far:0,accepted:3,
 const soFarNoDetect={not_computable:'x',message:'0 found wrong so far of 4 accepted; clean ones are confirmed 14 days after done, and none can be yet (a linked PR still open); outcome detection has not run: agentd pr sync-gh / agentd handoff outcome detect',found_so_far:0,accepted:4,accepted_unknown:4,detection_ran:false};
 let fail=0,answers=0;
 function insights(q){answers++;const since=q.get('since'),scope=q.get('scope')||'all';
- return {since:since==='7d'?'2026-11-11T00:00:00Z':'2026-10-21T00:00:00Z',until:'2026-11-18T00:00:00Z',scope,handoffs:5,
+ return {since:since==='7d'||since==='24h'?'2026-11-11T00:00:00Z':'2026-10-21T00:00:00Z',until:'2026-11-18T00:00:00Z',scope,handoffs:5,
   rules:{success:'Fixture success rule.',cost:'Fixture cost rule',usage:'Fixture usage rule',coverage:'Fixture coverage rule'},
   total:{handoffs:5,dispatched:4,success:{autonomous_completion:{n:3,of:4,pct:75},delivered:{n:4,of:5,pct:80},false_accept:soFar,retired_with_reason:{n:1,of:1,pct:100},unverified:1},
    cost:{usd:12.5,lower_bound:true,unpriced_attempts:1,running_attempts:0,cost_per_accepted:{median_usd:2.25,p90_usd:4,priced:3,unpriced:0},fully_loaded:{per_accepted_usd:4.17,total_usd:12.5,lower_bound:true}},
@@ -47,9 +47,9 @@ const card=k=>{const c=shown().querySelector('[data-ix-card="'+k+'"]');return c&
 const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr')].map(r=>[...r.children].map(td=>td.textContent));
 (async()=>{
  await settle();assert(!errors.length,errors.join('\n'));
- // Bare #insights opens Success, read once for 7 days and all work.
+ // Bare #insights opens Success, read once for 24 hours and all work.
  assert(!doc.getElementById('page-success').hidden,'#insights does not open Success');assert.equal(doc.querySelector('#ins-tabs a[aria-current="page"]').dataset.tab,'success');
- assert.equal(reads().length,1,'read more than once');assert.equal(reads()[0].get('since'),'7d');assert(!reads()[0].has('scope'),'all work sent a scope');
+ assert.equal(reads().length,1,'read more than once');assert.equal(reads()[0].get('since'),'24h');assert(!reads()[0].has('scope'),'all work sent a scope');
  assert.deepEqual([...doc.querySelectorAll('#ins-tabs > a')].map(a=>a.textContent),['Outcomes','Usage & cost','History']);
  // One control row: period and Whose work, above the tab's numbers, and the coverage line.
  const bar=doc.getElementById('ix-bar');assert(doc.getElementById('page-success').contains(bar));assert(bar.contains(doc.getElementById('ins-scope')),'Whose work is not beside the period');

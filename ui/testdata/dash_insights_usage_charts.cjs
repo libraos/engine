@@ -48,16 +48,17 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
 (async()=>{
  let dom=open('#insights/usage'),w=dom.window,doc=w.document;await settle();assert(!errors.length,errors.join('\n'));
  const $=id=>doc.getElementById(id),charts=()=>doc.querySelector('#ix-usage [data-ix-charts]'),pick=async v=>{const r=$('ix-range');r.value=v;r.dispatchEvent(new w.Event('change'));await settle()};
- // The period: 24 hours, 7 days and 30 days, 7 days first.
- assert.deepEqual([...$('ix-range').options].map(o=>o.value),['24h','7d','30d','dates']);assert.equal($('ix-range').value,'7d');
+ // The period: 24 hours, 7 days and 30 days, 24 hours first.
+ assert.deepEqual([...$('ix-range').options].map(o=>o.value),['24h','7d','30d','dates']);assert.equal($('ix-range').value,'24h');
  assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);
  assert($('ix-from').hidden&&$('ix-to').hidden,'the date fields show before Dates is chosen');
- assert.equal(reads().at(-1).get('since'),'7d');
+ assert.equal(reads().at(-1).get('since'),'24h');
  const unpriced=()=>doc.querySelector('#ix-usage [data-ix-unpriced-models]');
  assert(unpriced(),'missing pricing guidance');
  assert.equal(unpriced().textContent,'Models without prices: helper-model (2 workers), model-<b>literal</b> (1 worker). Set their prices in [budget.prices].');
  assert(!unpriced().querySelector('b'),'a model name was interpreted as HTML');
  // Seven days: seven day buckets, labels the bucket's date on the answer's clock.
+ await pick('7d');assert(/range=7d/.test(w.location.hash),w.location.hash);
  let c=charts();assert(c,'no charts on Usage');assert.deepEqual([...c.querySelectorAll('[data-ix-chart]')].map(x=>x.dataset.ixChart),['tasks','tokens','cost']);
  assert.equal(c.querySelectorAll('[data-ix-chart="tasks"] [data-ix-bucket]').length,7);
  assert.deepEqual([...c.querySelectorAll('[data-ix-chart="tasks"] [data-ix-tick]')].map(t=>t.textContent).slice(0,1),['11-14']);
@@ -129,7 +130,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  // An old Worker usage link with 90 days opens Usage & cost on 90 days.
  dom=open('#insights/workers?range=90d');w=dom.window;doc=w.document;await settle();assert(!doc.getElementById('page-usage').hidden);assert.equal(doc.getElementById('ix-range').value,'90d');assert.equal(reads().at(-1).get('since'),'90d');assert(/^#insights\/usage\?range=90d/.test(w.location.hash),w.location.hash);w.close();
  // A range that is no period is ignored.
- dom=open('#insights/usage?range=evil%3Cb%3E');w=dom.window;doc=w.document;await settle();assert.equal(doc.getElementById('ix-range').value,'7d');assert.equal([...doc.getElementById('ix-range').options].length,4);w.close();
+ dom=open('#insights/usage?range=evil%3Cb%3E');w=dom.window;doc=w.document;await settle();assert.equal(doc.getElementById('ix-range').value,'24h');assert.equal([...doc.getElementById('ix-range').options].length,4);w.close();
  // Dates: From and To show; with no From nothing is read and the view asks for one.
  dom=open('#insights/usage');w=dom.window;doc=w.document;await settle();{const $=id=>doc.getElementById(id),n0=reads().length;
   const set=async(id,v)=>{$(id).value=v;$(id).dispatchEvent(new w.Event('change'));await settle()};
