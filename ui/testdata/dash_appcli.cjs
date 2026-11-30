@@ -18,7 +18,7 @@ const base={user:'alice',role:'owner',now,handoff_list:[task('hof-c1')],done:[],
   mode:'app',watchdog:{running:true},spend_today:{usd:1,workers:1,unpriced:0,pending:0,user:'alice'}};
 const review={handoff:'hof-c1',enabled:true,may:true,branch:'agentd/hof-c1',base_branch:'main',repo:'acme/demo-repo',remote:'origin',head:'abc1234',state:'claimed',added:1,deleted:0,proposed:true,files:[{path:'a.txt',added:1,deleted:0,diff:'@@ -1 +1,2 @@\n a\n+b'}]};
 const detail={handoff:'hof-c1',state:'claimed',show:'libraos-engine handoff show hof-c1',tool:'claude',branch:'agentd/hof-c1',cost:{minutes:9,usd:1.5},
-  budget:{cap:'10m',used:'5 of 10 min',fraction:0.5,raise:'libraos-engine handoff budget hof-c1 --budget 20m'},delivery:{outcome:'open',reason:'Still claimed.',report:'libraos-engine factory report'}};
+  budget:{cap:'10m',used:'5 of 10 min',fraction:0.5,raise:'libraos-engine handoff budget hof-c1 --budget 20m'},delivery:{outcome:'open',reason:'Still claimed.',report:'libraos-engine factory report --json'}};
 const nextRun=new Date(Date.now()+3600e3).toISOString();
 const triggers={status:{enabled:false,problem:'',problem_when_enabled:'',repos:['acme/web'],authors:['alice'],label:'fix',budget:'30m',max_per_day:3,dirs:{},offers:[]},templates:[],repo:'acme/web',author:'alice',enable:'libraos-engine config set triggers.enabled true',
   schedules:{schedules:[{schedule:'/src/web#nightly',name:'nightly',dir:'/src/web',enabled:true,next_run:nextRun,definition:{cron:'0 3 * * *',timezone:'UTC',goal:'Update deps '+evil},
@@ -83,7 +83,8 @@ const UTC=/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/;
  // Details: each section's command is a copy icon in its heading.
  const dt=$('app-panel-details');assert(!q('code.app-cli',dt),'Details shows a command line');
  const secCli=s=>{const c=q('[data-sec="'+s+'"] h4 .cli-copy',dt);return c&&c.dataset.cli};
- assert.equal(secCli('agent'),detail.show);assert.equal(secCli('budget'),detail.budget.raise);assert.equal(secCli('delivery'),detail.delivery.report);
+ assert.equal(secCli('agent'),detail.show);assert.equal(secCli('budget'),detail.budget.raise);assert.equal(secCli('delivery'),detail.delivery.report,'Details replaced the server report command');
+ t.clip.length=0;t.click(q('[data-sec="delivery"] h4 .cli-copy',dt));await tick();assert.deepEqual(t.clip,[detail.delivery.report]);assert(!t.posts.length,'copying the report command posted an action');
  assert(/^Raise it in a terminal: /.test(q('[data-sec="budget"] h4 .cli-copy',dt).title),'the raise icon does not say what it does');
  // Changes: Push and open a draft PR keeps its button; its command is a copy icon.
  const ch=$('app-panel-changes');assert(q('[data-act="open_pr"]',ch),'no Push and open a draft PR');assert(!/Same as:/.test(ch.textContent),'Changes shows Same as:');

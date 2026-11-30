@@ -7700,8 +7700,8 @@ const AW_OUTCOME={open:'Open',auto_completed:'Delivered on its own',accepted:'De
 // verdict to show: a failed, not delivered or wrongly accepted one stays, any other with work remaining is incomplete.
 function taskRemaining(h,det){for(const v of [h&&h.remaining,det&&det.remaining,det&&det.delivery&&det.delivery.remaining])if(typeof v==='string'&&v.trim())return v.trim();return ''}
 function awDelivery(dl,rem){dl=dl||{};
-  if(rem&&!/^(failed|not_delivered|false_accept)$/.test(dl.outcome||''))return {outcome:'incomplete',label:AW_OUTCOME.incomplete,reason:'Work remains: '+rem};
-  return {outcome:dl.outcome||'',label:AW_OUTCOME[dl.outcome]||word(dl.outcome),reason:dl.reason||''}}
+  if(rem&&!/^(failed|not_delivered|false_accept)$/.test(dl.outcome||''))return {...dl,outcome:'incomplete',label:AW_OUTCOME.incomplete,reason:'Work remains: '+rem};
+  return {...dl,outcome:dl.outcome||'',label:AW_OUTCOME[dl.outcome]||word(dl.outcome),reason:dl.reason||''}}
 // end:remaining
 function awDetails(hid,load){const box=awSec('details');
   const draw=c=>{if(AW.hid!==hid)return;const d=c&&c.data;if(c&&c.error&&!d){box.replaceChildren(el('div',{class:'app-empty'},'The details could not be read: '+c.error));return}
