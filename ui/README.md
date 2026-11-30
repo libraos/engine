@@ -45,7 +45,9 @@ has no feedback route. `testdata/dash_appsettings.cjs` checks this.
 A task whose worker named work it did not do (`remaining`, region:remaining: `taskRemaining`, `awDelivery`)
 keeps its check result, but its delivery reads Delivery incomplete with what remains, never Delivered, in the
 result strip, Details and `/panel`; a foreman item ready for merge with work remaining reads Work remaining, not
-Ready to merge. `testdata/dash_appresult.cjs` and `testdata/dash_foreman_inbox.cjs` check this.
+Ready to merge. In Chat, a finished worker's card adds work remaining and its Result reads Delivery incomplete with
+what remains as the next step, keeps the check and never says to review and merge (`chatRemaining`, `chatResultStatus`).
+`testdata/dash_appresult.cjs`, `testdata/dash_foreman_inbox.cjs` and `testdata/dash_dom.cjs` check this.
 
 Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
 
