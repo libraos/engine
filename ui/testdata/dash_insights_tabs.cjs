@@ -78,7 +78,7 @@ const rows=key=>[...shown().querySelectorAll('[data-ix-group="'+key+'"] tbody tr
  assert.deepEqual(card('spend'),['≥ $12.50','1 unpriced attempt: a lower bound']);assert.deepEqual(card('per_accepted'),['$2.25','median · p90 $4.00']);assert.equal(card('fully_loaded')[0],'≥ $4.17');
  const pc=rows('person');assert.equal(pc[0][3],'≥ $10.00');assert.equal(pc[1][4],'not measured');assert.equal(pc[0][10],'75% (3 of 4)');
  assert(!doc.getElementById('page-usage').hidden);
- assert.deepEqual(card('input'),['2.5M','cache inside; 1.8M cache read']);assert.deepEqual(card('minutes'),['1h 35m','of ended attempts']);assert.equal(card('per_day')[0],'2.5');
+ assert.deepEqual(card('input'),['2.5M','without cache; 1.8M cache read']);assert.deepEqual(card('minutes'),['1h 35m','of ended attempts']);assert.equal(card('per_day')[0],'2.5');
  assert.deepEqual(rows('model')[0],['model-x','4','6','≥ $12.50','$2.25 median','2.5M','42.0k','1.8M','1h 35m','—','83.3% (5 of 6)','100% (6 of 6)']);
  assert.deepEqual([...doc.querySelectorAll('[data-ix-days] tbody tr')].map(r=>r.textContent),['2026-11-163','2026-11-172']);
  // The period and the scope: one change reads once for both reports, and goes in the address.
