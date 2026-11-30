@@ -1377,7 +1377,7 @@ select.appnt-input{height:34px;padding-right:28px}
 .app-psec[data-warn] .app-meter>i{background:var(--o-warn)}.app-psec[data-over] .app-meter>i{background:var(--o-red)}
 .app-bwarn{margin:6px 0 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--o-warn) 14%,transparent);color:var(--o-fg);line-height:16px}
 .app-verdict{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600;background:var(--o-muted)}
-.app-verdict[data-outcome="auto_completed"],.app-verdict[data-outcome="accepted"]{color:var(--o-ok);background:color-mix(in srgb,var(--o-ok) 12%,transparent)}.app-verdict[data-outcome="failed"],.app-verdict[data-outcome="false_accept"]{color:var(--o-red);background:color-mix(in srgb,var(--o-red) 10%,transparent)}
+.app-verdict[data-outcome="auto_completed"],.app-verdict[data-outcome="accepted"]{color:var(--o-ok);background:color-mix(in srgb,var(--o-ok) 12%,transparent)}.app-verdict[data-outcome="failed"],.app-verdict[data-outcome="false_accept"]{color:var(--o-red);background:color-mix(in srgb,var(--o-red) 10%,transparent)}.app-verdict[data-outcome="incomplete"]{color:var(--o-question-text);background:color-mix(in srgb,var(--o-warn) 14%,transparent)}
 .app-rpanel .checks{padding:10px 12px;font-size:12px}.app-rpanel .checks h5{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.app-rpanel .check-run{padding:6px 0;border-top:1px solid var(--o-border)}
 .app-rpanel .checks-cmd{display:block;margin-bottom:6px;font:11px var(--o-mono);overflow-wrap:anywhere}.app-rpanel .check-noev{color:var(--o-question-text);font-weight:600}
 @media(max-width:860px){.app-tabs>.app-tab[data-kind="term"]{width:auto;min-width:120px}.app-tabs>.app-tab{min-width:112px}.app-tclose{width:28px;height:28px;color:var(--o-mfg)}.app-frow,.app-crow{min-height:40px}.app-menu{left:8px!important;right:8px;width:auto!important}}
@@ -2395,7 +2395,7 @@ function agentsModel(d){const items=needItems(d),{rows}=items,attention=d.attent
 function agentsState(r){const w=markWord(r.mark)||(r.h?word(r.h.state):markWord('working')),x=agentsDetail(r);return x?w+' · '+x:w}
 // A task mirrored from the user's device whose worker waits on a question with no text says so (no Answer is offered).
 function agentsDetail(r){const h=r.h,n=r.needs&&r.needs[0],l=r.live,noq=!!(h&&h.relay&&h.relay.question&&!relayAsks(h.relay));if(h&&h.attention_status==='stale')return 'stale';
-  if(n)return n.kind==='failed'?(r.mark==='failed'?'':'could not finish'):n.kind==='blocked'?(h&&h.worker_wait?'worker asks: '+h.worker_wait:'worker blocked'):n.what==='approval'||n.kind==='spec'?'approval waiting':n.kind==='review'?'ready for review':foremanStop(n)&&n.kind!=='spec'?{question:'foreman question',ready:'ready to merge',stopped:'foreman stopped'}[n.kind]:n.kind==='question'?(noq?'worker waits, sent no question':'question'):'';
+  if(n)return n.kind==='failed'?(r.mark==='failed'?'':'could not finish'):n.kind==='blocked'?(h&&h.worker_wait?'worker asks: '+h.worker_wait:'worker blocked'):n.what==='approval'||n.kind==='spec'?'approval waiting':n.kind==='review'?'ready for review':foremanStop(n)&&n.kind!=='spec'?(n.kind==='ready'&&(taskRemaining(n)||taskRemaining(h))?'work remaining':{question:'foreman question',ready:'ready to merge',stopped:'foreman stopped'}[n.kind]):n.kind==='question'?(noq?'worker waits, sent no question':'question'):'';
   if(l)return l.key==='working'?'':l.key==='wait'?(h&&h.worker_wait?'worker asks: '+h.worker_wait:'worker blocked'):l.text;
   return noq?'worker waits, sent no question':h&&h.state==='blocked'?'on another task':''}
 // hostTag names the member host a mirrored handoff (#848) came from.
@@ -3476,7 +3476,9 @@ function lessonActs(x){const show=el('button',{type:'button',onclick:()=>lessonS
 // sends the person to the dash rather than to a command.
 function foremanStop(x){return !!(x&&x.foreman&&/^(question|spec|ready|stopped)$/.test(x.kind||''))}
 function foremanAsk(x){return foremanStop(x)&&!!x.approval&&(x.kind==='question'||x.kind==='spec')}
-const FOREMAN_TAGS={question:['Foreman question','b'],spec:['Foreman spec','b'],ready:['Ready to merge','b'],stopped:['Stopped','r']};
+const FOREMAN_TAGS={question:['Foreman question','b'],spec:['Foreman spec','b'],ready:['Ready to merge','b'],stopped:['Stopped','r'],remaining:['Work remaining','a']};
+// foremanTag: a ready item whose work names what remains (libraos/engine#106, region:remaining) is not ready to merge.
+function foremanTag(x){return x.kind==='ready'&&taskRemaining(x)?FOREMAN_TAGS.remaining:FOREMAN_TAGS[x.kind]}
 const FOREMAN_DASH_ONLY='Answer it in the dash: a foreman stop moves only on a person’s click there, and an answer relayed from a terminal moves nothing.';
 function foremanAnswerActs(x){const id=x.approval,send=(decision,note)=>({action:'approval_answer',id,decision,...(note?{note}:{})});
   if(x.can_answer===false)return [el('span',{class:'mute'},x.self?capFirst(x.answer_hint||'waiting for someone else to answer'):'Waiting for '+(x.required_role?'a '+x.required_role:'an owner')+' to answer; your role cannot'+(x.answer_hint?': '+x.answer_hint:''))];
@@ -3496,7 +3498,7 @@ function foremanCmdRow(c){return el('div',{class:'foreman-cmd'},el('code',{},c),
 function foremanFacts(x){
   if(foremanAsk(x))return [el('div',{class:'ib-msg'},x.title),x.can_answer!==false&&pageMay('approval_answer')?el('div',{class:'ib-goal'},'Only a click here passes this stop; an answer relayed from a terminal moves nothing.'):null];
   const branch=x.branch?el('div',{class:'ib-dsub','data-foreman':'branch'},'Branch ',el('code',{},x.branch),x.head?el('span',{title:x.head},' at '+String(x.head).slice(0,12)):null,' ',el('button',{type:'button',class:'linkish','aria-label':'Copy: '+x.branch,onclick:()=>chatCopy(x.branch)},'Copy')):null;
-  if(x.kind==='ready')return [el('div',{class:'ib-msg'},x.title),branch,x.next_step?el('div',{class:'ib-goal','data-foreman':'next'},x.next_step):null];
+  if(x.kind==='ready')return [el('div',{class:'ib-msg'},x.title),branch,taskRemaining(x)?el('div',{class:'ib-goal','data-foreman':'remaining'},'Work remains: '+taskRemaining(x)):null,x.next_step?el('div',{class:'ib-goal','data-foreman':'next'},x.next_step):null];
   const cmds=foremanCmds(x.next_step);
   return [el('div',{class:'failure-reason','data-foreman':'why'},el('b',{},'Why: '),x.failure?capFirst(plainText(words(x.failure))):x.title),branch,
     x.next_step?el('div',{class:'foreman-next','data-foreman':'next'},el('b',{},'Next, at your own terminal:'),...(cmds.length?cmds.map(foremanCmdRow):[el('div',{},x.next_step)])):null]}
@@ -3510,7 +3512,7 @@ function apForeman(x){const ap=bs=>{for(const b of bs)if(b&&b.tagName==='BUTTON'
   if(foremanAsk(x)){if(PENDING[x.approval])return {acts:[el('span',{class:'ap-mute',role:'status'},PENDING[x.approval])],notes:[]};
     if(x.can_answer!==false&&!pageMay('approval_answer'))return {acts:[],notes:[el('div',{class:'ap-where','data-where':'foreman'},el('span',{class:'ap-mute'},'The app does not answer approvals. '+FOREMAN_DASH_ONLY))]};
     return {acts:ap(foremanAnswerActs(x)).map(b=>b&&b.tagName==='SPAN'?(b.className='ap-mute',b):b),notes:[]}}
-  if(x.kind==='ready')return {acts:[],notes:x.branch?[el('div',{class:'ap-mute','data-foreman':'branch'},'Branch '+x.branch+(x.head?' at '+String(x.head).slice(0,12):'')+'. Review and merge it yourself; '+PRODUCT+' never merges it.')]:[]};
+  if(x.kind==='ready'){const rem=taskRemaining(x);return {acts:[],notes:[x.branch?el('div',{class:'ap-mute','data-foreman':'branch'},'Branch '+x.branch+(x.head?' at '+String(x.head).slice(0,12):'')+(rem?'.':'. Review and merge it yourself; '+PRODUCT+' never merges it.')):null,rem?el('div',{class:'ap-mute','data-foreman':'remaining'},'Work remains: '+rem):null].filter(Boolean)}}
   const cmds=foremanCmds(x.next_step);return {acts:[],notes:cmds.length?[apWhere('foreman-stopped','Next, at your own terminal:',cmds)]:x.next_step?[el('div',{class:'ap-mute'},x.next_step)]:[]}}
 // end:foreman-stops
 // One row of what waits on the user: an inbox item, a pending approval or
@@ -3580,7 +3582,7 @@ function needRow(x,extra,onCard){
   if(x.what==='issue')return el('div',{class:'krow'},el('span',{class:'why'},el('span',{class:'k'},'Issue '),el('a',{href:ghHref(x.ref,'issue'),target:'_blank',rel:'noopener'},x.ref),' ',x.title),el('span',{},x.age+' ago, reply on GitHub'));
   x=needNorm(x);const acts=needActs(x,extra);
   const failed=x.kind==='failed',fstop=foremanStop(x),text=(failed||fstop&&x.kind==='stopped')&&x.failure?capFirst(plainText(words(x.failure))):cardTitle(words(x.title));
-  const kind=fstop?FOREMAN_TAGS[x.kind][0].toLowerCase()+(x.kind==='stopped'?':':''):x.kind==='blocked'?'worker blocked':failed?'Could not finish:':x.kind==='spec'?'spec approval':x.kind==='validator'?'validator waiting':x.kind==='linked_done'?'linked work finished':x.kind==='improve'?'proposal':x.kind==='review'?'ready for review':x.kind==='result'?'report ready':x.kind==='stale'?'expired':x.kind==='approval'?'approval':'answered';
+  const kind=fstop?foremanTag(x)[0].toLowerCase()+(x.kind==='stopped'?':':''):x.kind==='blocked'?'worker blocked':failed?'Could not finish:':x.kind==='spec'?'spec approval':x.kind==='validator'?'validator waiting':x.kind==='linked_done'?'linked work finished':x.kind==='improve'?'proposal':x.kind==='review'?'ready for review':x.kind==='result'?'report ready':x.kind==='stale'?'expired':x.kind==='approval'?'approval':'answered';
   const path=x.transcript||x.log,from=x.from?[x.kind==='answered'?'by ':'from ',sessLink(x.from)]:null;
   // On a card the card says when; the row says who. A failure's reason is said in full, never cut.
   const age=onCard?'':x.age;
@@ -3666,7 +3668,7 @@ let inboxFilter='needs',inboxSel='',inboxPicked=false;
 // keep it; with none, the first item shows (on a phone, the list does).
 function inboxKey(x){return x.what==='issue'?x.ref:needNorm(x).id}
 function inboxHref(f,id){return '#inbox'+(f&&f!=='needs'?'/'+f:'')+(id?'?item='+encodeURIComponent(id):'')}
-function inboxTag(x){if(x.what==='issue')return ['Issue',''];x=needNorm(x);if(x.kind==='lesson'&&x.suggest_retire)return ['Suggest retire','a'];if(foremanStop(x))return FOREMAN_TAGS[x.kind];return x.spec?INBOX_TAGS.spec:INBOX_TAGS[x.kind]||[x.kind]}
+function inboxTag(x){if(x.what==='issue')return ['Issue',''];x=needNorm(x);if(x.kind==='lesson'&&x.suggest_retire)return ['Suggest retire','a'];if(foremanStop(x))return foremanTag(x);return x.spec?INBOX_TAGS.spec:INBOX_TAGS[x.kind]||[x.kind]}
 // The tag says what kind of item it is, so the title names the task: its goal, else the item's own words.
 function inboxTitle(x){if(x.what==='issue')return x.title;x=needNorm(x);if(x.kind==='lesson'&&x.lesson_text&&x.lesson_text.title)return words((x.suggest_retire?'Retire? ':'')+x.lesson_text.title);if(x.kind==='lesson'&&x.suggest_retire&&x.suggest_retire.title)return words('Retire? '+x.suggest_retire.title);if(x.goal&&(x.kind==='stale'||/^(failed|review|result)$/.test(x.kind)||foremanStop(x)&&!foremanAsk(x))){const h=inboxHandoff(x);return words(taskTitleText({title:h&&h.title,goal:x.goal,issue:h&&h.issue,id:x.handoff}))}return words(x.title)}
 // inboxHandoff: the open (or today's done) handoff an Inbox item is about, for its title and its refs.
@@ -7620,7 +7622,7 @@ function awResultWhy(h,check){if(/^(cancelled|declined)$/.test(h.state||''))retu
   return (h.attempts||[]).length?failedWhy(h):h.failure?capFirst(plainText(words(h.failure))):'Its worker did not finish'}
 function awResult(hid){const box=$('app-result');if(!box)return;const mark=hid&&AW.hid===hid?awFinishedMark(hid):'';
   if(!mark){box.hidden=true;box.replaceChildren();delete box.dataset.hid;delete box.dataset.mark;return}
-  const h=awTask(hid),d=lastDash||{},rc=OPENPR[hid]&&OPENPR[hid].data,det=AW_DET[hid]&&AW_DET[hid].data,dl=det&&det.delivery||{},check=awResultCheck(hid,h),cost=awResultCost(hid,h);
+  const h=awTask(hid),d=lastDash||{},rc=OPENPR[hid]&&OPENPR[hid].data,det=AW_DET[hid]&&AW_DET[hid].data,rem=taskRemaining(h,det),dl=awDelivery(det&&det.delivery,rem),check=awResultCheck(hid,h),cost=awResultCost(hid,h);
   const why=mark==='failed'||/^(cancelled|declined)$/.test(h.state||'')?awResultWhy(h,check):'',branch=rc&&rc.branch||h.branch||h.worker_branch||det&&det.branch||'';
   const fact=(k,key,v)=>v?el('div',{'data-k':key},el('dt',{},k),el('dd',{},v)):null;
   const acts=[];if(!AW.ro){
@@ -7630,8 +7632,8 @@ function awResult(hid){const box=$('app-result');if(!box)return;const mark=hid&&
     else{const m=TW.msg[hid]&&TW.msg[hid].data;if(m&&m.may&&!m.live&&m.followup)acts.push(el('button',{type:'button',class:'app-btn','data-act':'followup',title:m.followup_note||'A message starts a worker again on the task’s branch.',onclick:()=>awFollowUp(hid)},awIcon('again',13),'Follow up'))}}
   const no=acts.map(a=>a.getAttribute('aria-disabled')==='true'&&a.title).filter(Boolean)[0];
   box.hidden=false;box.dataset.hid=hid;box.dataset.mark=mark;
-  box.replaceChildren(el('div',{class:'app-rverdict','data-k':'verdict'},markEl(mark),why?el('span',{class:'app-rwhy'},why):null,dl.outcome&&dl.outcome!=='open'&&AW_OUTCOME[dl.outcome]?el('span',{class:'app-verdict','data-outcome':dl.outcome,title:dl.reason||null},AW_OUTCOME[dl.outcome]):null),
-    el('dl',{class:'app-rfacts'},fact('Check','check',check?[el('span',{'data-check':check.state},check.text),check.tests?' · '+check.tests:'']:null),fact('Branch','branch',branch?el('code',{},branch):null),fact('Cost','cost',cost)),
+  box.replaceChildren(el('div',{class:'app-rverdict','data-k':'verdict'},markEl(mark),why?el('span',{class:'app-rwhy'},why):null,dl.outcome&&dl.outcome!=='open'&&AW_OUTCOME[dl.outcome]?el('span',{class:'app-verdict','data-outcome':dl.outcome,title:dl.reason||null},dl.label):null),
+    el('dl',{class:'app-rfacts'},fact('Check','check',check?[el('span',{'data-check':check.state},check.text),check.tests?' · '+check.tests:'']:null),fact('Remaining','remaining',rem),fact('Branch','branch',branch?el('code',{},branch):null),fact('Cost','cost',cost)),
     acts.length?el('div',{class:'app-racts','data-app-write':''},...acts,no?el('p',{class:'app-why'},no):null):null)}
 function awResultLoad(hid){if(!awFinishedMark(hid)){awResult(hid);return}awResult(hid);
   Promise.all([openPRLoad(hid),checksLoad(hid),awDetailLoad(hid),twMsgLoad(hid)]).then(()=>{if(AW.hid===hid)awResult(hid)})}
@@ -7690,11 +7692,21 @@ function awChecks(hid,load){const box=awSec('checks');if(load)delete CHECKS[hid]
 const AW_DET={};
 function awDetailLoad(hid){const c=AW_DET[hid]||(AW_DET[hid]={});if(c.loading)return c.loading;
   c.loading=fetch('/api/taskdetail?id='+encodeURIComponent(hid),{cache:'no-store',headers:auth()}).then(async r=>{if(r.status===401)dropToken();if(r.status===404)throw new Error('You cannot see this task, or it is gone.');if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);c.data=await r.json();c.error=''}).catch(e=>{c.error=errorText(e)}).then(()=>{c.at=Date.now();c.loading=null;return c});return c.loading}
-const AW_OUTCOME={open:'Open',auto_completed:'Delivered on its own',accepted:'Delivered',not_delivered:'Not delivered',failed:'Failed',false_accept:'Wrongly accepted',not_counted:'Not judged'};
+const AW_OUTCOME={open:'Open',auto_completed:'Delivered on its own',accepted:'Delivered',not_delivered:'Not delivered',failed:'Failed',false_accept:'Wrongly accepted',not_counted:'Not judged',incomplete:'Delivery incomplete'};
+// region:remaining (libraos/engine#106): a task whose worker named work it did not do (handoff done --remaining)
+// keeps its check result as it is, but its delivery reads incomplete, never Delivered: the check and the delivery
+// are shown apart, and no word on the page reads as ready to merge while work remains. taskRemaining reads the
+// snapshot's row, then GET /api/taskdetail (its own remaining, or its delivery's); awDelivery gives the delivery
+// verdict to show: a failed, not delivered or wrongly accepted one stays, any other with work remaining is incomplete.
+function taskRemaining(h,det){for(const v of [h&&h.remaining,det&&det.remaining,det&&det.delivery&&det.delivery.remaining])if(typeof v==='string'&&v.trim())return v.trim();return ''}
+function awDelivery(dl,rem){dl=dl||{};
+  if(rem&&!/^(failed|not_delivered|false_accept)$/.test(dl.outcome||''))return {outcome:'incomplete',label:AW_OUTCOME.incomplete,reason:'Work remains: '+rem};
+  return {outcome:dl.outcome||'',label:AW_OUTCOME[dl.outcome]||word(dl.outcome),reason:dl.reason||''}}
+// end:remaining
 function awDetails(hid,load){const box=awSec('details');
   const draw=c=>{if(AW.hid!==hid)return;const d=c&&c.data;if(c&&c.error&&!d){box.replaceChildren(el('div',{class:'app-empty'},'The details could not be read: '+c.error));return}
     if(!d){box.replaceChildren(el('div',{class:'app-empty'},'Loading the details…'));return}
-    const h=awTask(hid),b=d.budget||{},dl=d.delivery||{},cost=d.cost||{},dt=(k,v)=>v===null||v===undefined||v===''?[]:[el('dt',{},k),el('dd',{},v)];
+    const h=awTask(hid),b=d.budget||{},rem=taskRemaining(h,d),dl=awDelivery(d.delivery,rem),cost=d.cost||{},dt=(k,v)=>v===null||v===undefined||v===''?[]:[el('dt',{},k),el('dd',{},v)];
     // A section's command (the server's line, review M5): a copy icon in its heading, or inline as code where it stood.
     const inline=cliInline(),h4=(t,cmd,what)=>el('h4',{},t,cmd&&!inline?cliCopy(cmd,what):null),code=(cmd,what)=>cmd&&inline?el('code',{class:'app-cli',title:what||null},cmd):null;
     const report=dl.report||CLI+' factory report';
@@ -7710,7 +7722,7 @@ function awDetails(hid,load){const box=awSec('details');
         b.running===false?(b.over||b.warn?el('p',{class:'app-note','data-k':'budget-ended'},'The worker is no longer running; its time stopped counting when it ended.'):null):
         b.over?el('p',{class:'app-bwarn',role:'alert','data-k':'budget-over'},'At its cap: the watchdog stops the worker. Raise the '+(b.user_cap?'cap':'budget')+' to go on.'):b.warn?el('p',{class:'app-bwarn',role:'alert','data-k':'budget-warn'},'Past '+Math.round((b.warn_at||0.85)*100)+'% of its budget: the worker has been told to commit its best working state and finish.'):null,
         b.error?el('p',{class:'app-note'},b.error):null,code(b.raise,'Raise it from a terminal'));
-    const delivery=el('section',{class:'app-psec','data-sec':'delivery'},h4('Delivery',report,'Delivery figures in a terminal'),el('span',{class:'app-verdict','data-outcome':dl.outcome||''},AW_OUTCOME[dl.outcome]||word(dl.outcome)),el('p',{style:'margin:6px 0 0'},dl.reason||''),code(report));
+    const delivery=el('section',{class:'app-psec','data-sec':'delivery'},h4('Delivery',report,'Delivery figures in a terminal'),el('span',{class:'app-verdict','data-outcome':dl.outcome||''},dl.label),el('p',{style:'margin:6px 0 0'},dl.reason||''),code(report));
     // Approvals its worker decided itself or left to lapse (#948): the same lines handoff wait prints.
     const apr=(d.approval_lines||[]).length?el('section',{class:'app-psec','data-sec':'approvals'},el('h4',{},'Approvals closed without an answer'),...d.approval_lines.map(l=>el('p',{class:'app-note','data-k':'approval-record'},l))):null;
     box.replaceChildren(agent,budget,delivery,...(apr?[apr]:[]))};
@@ -7752,7 +7764,7 @@ function apDraw(d){const md=apModel(d);if(AP.hid&&!md.m.byId.has(AP.hid))AP.hid=
 function apHead(d,md){const sel=$('ap-project'),keep=document.activeElement===sel;
   sel.replaceChildren(el('option',{value:AP_ALL},'All projects'),...md.projects.map(p=>el('option',{value:p},p?p.split('/').pop():'No repository')));sel.value=md.project;sel.hidden=md.projects.length<2;if(keep)sel.focus();
   const wd=d.watchdog,n=$('ap-watchdog');n.hidden=!wd||!!wd.running;n.replaceChildren(...(wd&&!wd.running?[el('span',{},'No watchdog: offered tasks do not start. '),cliInline()?el('code',{},wd.start||CLI+' install'):cliSame(wd.start||CLI+' install',{label:'Start one from a terminal'})]:[]))}
-function apKind(x){return x.what==='issue'?'Issue':foremanStop(x)?FOREMAN_TAGS[x.kind][0]:x.kind==='attention'?'Needs attention':x.approvalOnly?'Approval':x.kind==='blocked'?'Worker blocked':x.kind==='failed'?'Could not finish':x.kind==='question'?'Question':x.kind==='lesson'?'Lesson':x.kind==='spec'?'Spec approval':x.kind==='validator'?'Validator waiting':x.kind==='review'?'Ready for review':x.kind==='result'?'Report ready':x.kind==='stale'?'Expired':word(x.kind||'answered')}
+function apKind(x){return x.what==='issue'?'Issue':foremanStop(x)?foremanTag(x)[0]:x.kind==='attention'?'Needs attention':x.approvalOnly?'Approval':x.kind==='blocked'?'Worker blocked':x.kind==='failed'?'Could not finish':x.kind==='question'?'Question':x.kind==='lesson'?'Lesson':x.kind==='spec'?'Spec approval':x.kind==='validator'?'Validator waiting':x.kind==='review'?'Ready for review':x.kind==='result'?'Report ready':x.kind==='stale'?'Expired':word(x.kind||'answered')}
 // apWhere: where to act instead, with each command to copy: behind a disclosure (cliSame) unless the viewer
 // shows terminal commands inline (Settings > Terminal commands), then each as before with its Copy.
 function apWhere(key,text,cmds){if(!cliInline())return el('div',{class:'ap-where','data-where':key},el('span',{class:'ap-mute'},text.replace(/:$/,'.')),cliSame(cmds,{label:cmds.length>1?'The commands':'The command'}));
@@ -7814,10 +7826,10 @@ function apTask(d,r){const box=$('ap-task'),h=r.h,hid=r.id,ro=!r.mine,open=(d.ha
   const ac=apSec(box,'actions','Stop or cancel');ac.closest('section').hidden=ro;if(!ro)ac.replaceChildren(...apActs(d,open,hid))}
 function apCost(box,hid,c){const d=c&&c.data;if(c&&c.error&&!d){box.replaceChildren(el('p',{class:'ap-mute'},'Could not read the cost: '+c.error));return}
   if(!d){if(!box.firstChild)box.append(el('p',{class:'ap-mute'},'Loading…'));return}
-  const b=d.budget||{},cost=d.cost||{},dl=d.delivery||{},money=v=>'$'+Number(v||0).toFixed(2),pct=Math.round(Math.max(0,Math.min(1,Number(b.fraction)||0))*100);
+  const b=d.budget||{},cost=d.cost||{},dl=awDelivery(d.delivery,taskRemaining(awTask(hid),d)),money=v=>'$'+Number(v||0).toFixed(2),pct=Math.round(Math.max(0,Math.min(1,Number(b.fraction)||0))*100);
   const spent=cost.usd!=null?(cost.floor?'≥ ':'')+money(cost.usd)+(cost.minutes?' · '+fmtMin(cost.minutes):''):cost.minutes?fmtMin(cost.minutes):'nothing yet';
   const dt=(k,v)=>v===null||v===undefined||v===''?[]:[el('dt',{},k),el('dd',{},v)];
-  box.replaceChildren(el('dl',{class:'ap-dl'},...dt('Spent',spent),...dt('Budget',b.none?'none':b.cap),...dt('Used',b.none?'':b.used),...dt('Delivery',AW_OUTCOME[dl.outcome]||word(dl.outcome))),
+  box.replaceChildren(el('dl',{class:'ap-dl'},...dt('Spent',spent),...dt('Budget',b.none?'none':b.cap),...dt('Used',b.none?'':b.used),...dt('Delivery',dl.label)),
     b.none?null:el('div',{class:'ap-meter',role:'meter','aria-label':'Budget used','aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(pct),'data-warn':b.warn?'':null,'data-over':b.over?'':null},el('i',{style:'width:'+pct+'%'})),
     b.running!==false&&b.over?el('p',{class:'ap-warn',role:'alert'},'At its cap: the watchdog stops the worker.'):b.running!==false&&b.warn?el('p',{class:'ap-warn',role:'alert'},'Past '+Math.round((b.warn_at||0.85)*100)+'% of its budget: the worker has been told to finish.'):null,
     dl.reason?el('p',{class:'ap-mute'},dl.reason):null,b.raise?el('code',{class:'ap-cli',title:'Raise it from a terminal'},b.raise):null)}
