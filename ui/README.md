@@ -42,6 +42,11 @@ also has About (version, who is signed in, documentation), Sign out (`POST /api/
 feedback. Feedback is a copy of the `feedback` command with your words quoted, because the app
 has no feedback route. `testdata/dash_appsettings.cjs` checks this.
 
+A task whose worker named work it did not do (`remaining`, region:remaining: `taskRemaining`, `awDelivery`)
+keeps its check result, but its delivery reads Delivery incomplete with what remains, never Delivered, in the
+result strip, Details and `/panel`; a foreman item ready for merge with work remaining reads Work remaining, not
+Ready to merge. `testdata/dash_appresult.cjs` and `testdata/dash_foreman_inbox.cjs` check this.
+
 Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
 
 `testdata/` holds the tests: `dash_ui`, `dash_openpr` and `dash_chat` read the

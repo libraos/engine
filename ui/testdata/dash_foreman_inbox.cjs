@@ -6,6 +6,8 @@
 //     note: spec runs again) and Stop the item (reject with no note);
 //  3. ready: Open work item and the item's branch, nothing to approve;
 //  4. stopped: the reason, and its next_step's terminal commands, each to copy;
+//  5. (libraos/engine#106) a ready item whose work names what remains is not "Ready to merge":
+//     it reads Work remaining, says what remains, and the app does not tell the person to merge it;
 // each with Mark resolved; a question or spec is one row though it arrives as its approval
 // too, and is an approval (the Approvals tab); one this person's role cannot answer says so.
 // The app, which does not answer approvals, says to answer in the dash. A worker's own
@@ -16,7 +18,8 @@ const {JSDOM,VirtualConsole}=require(process.env.DASH_UI_DOM_MODULE||'jsdom');
 const now=new Date().toISOString(),evil='<img src=x onerror=alert(1)>',phone=process.env.DASH_UI_PHONE==='1';
 const base={from:'s-alice',from_user:'alice',to:'any',project:'acme/repo',updated_ago:'1m'};
 const root=(id,goal)=>({...base,id,goal,state:'claimed',claimer:'s-foreman',claimer_user:'alice'});
-const open=[root('hof-fq','Strict ingest'),root('hof-fs','Billing export'),root('hof-fr','Rename flags'),root('hof-fx','Driver upgrade'),
+const open=[root('hof-fq','Strict ingest'),root('hof-fs','Billing export'),root('hof-fr','Rename flags'),root('hof-fm','Split the parser'),root('hof-fx','Driver upgrade'),
+ {...root('hof-fh','Update the guide'),remaining:'The migration example is missing'},
  {...base,id:'hof-w',goal:'Worker work',state:'claimed',claimer:'s-work',claimer_user:'alice',worker:'claude',dispatched:now},
  {...base,id:'hof-sp',goal:'Plain spec',state:'claimed',claimer:'s-work',claimer_user:'alice'}];
 const qText='Foreman item hof-fq: implement stage hof-fq2 asks a question: Which schema version? '+evil+'. Approve with your answer as the note to run the stage again with it; reject to stop the item.';
@@ -28,6 +31,9 @@ const inbox=[
  {id:'question:apr-q',kind:'question',title:qText,approval:'apr-q',about:'foreman:hof-fq:hof-fq2',foreman:'hof-fq',handoff:'hof-fq',from:'s-alice',age:'2h',mine:true,next_step:'a person answers approval apr-q in the dash: approve with the answer as the note, or reject to stop the item'},
  {id:'spec:apr-s',kind:'spec',title:sText,approval:'apr-s',about:'foreman:hof-fs:hof-fs1',foreman:'hof-fs',handoff:'hof-fs',from:'s-alice',age:'2h',mine:true,next_step:'the operator approves or rejects approval apr-s in the dash; a reject with a note has spec redo it'},
  {id:'ready:hof-fr:t2',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Rename flags',handoff:'hof-fr',foreman:'hof-fr',branch:'agentd/item-hof-fr',head:'0123456789abcdef0123',from:'s-alice',age:'3h',next_step:'Review and merge the item\'s branch agentd/item-hof-fr yourself (LibraOS Engine never merges it); a merged pull request linked to the item clears this, or libraos-engine foreman stop hof-fr --reason TEXT ends the item'},
+ // A ready item that names work it did not do (libraos/engine#106): its passed review stays, merge advice does not.
+ {id:'ready:hof-fm:t5',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Split the parser',handoff:'hof-fm',foreman:'hof-fm',branch:'agentd/item-hof-fm',from:'s-alice',age:'3h',remaining:'the error path is not split yet',next_step:'Review and merge the item\'s branch agentd/item-hof-fm yourself'},
+ {id:'ready:hof-fh:t6',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Update the guide',handoff:'hof-fh',foreman:'hof-fh',branch:'agentd/item-hof-fh',from:'s-alice',age:'3h'},
  // As before: a worker's own question, and a spec approval that is no foreman's.
  {id:'question:hof-w:t3',kind:'question',title:'claude worker asks: Keep the aliases?',handoff:'hof-w',from:'s-work',claimer:'s-work',worker:'claude',age:'5m'},
  {id:'spec:apr-p',kind:'spec',title:'Spec ready for approval',approval:'apr-p',handoff:'hof-sp',from:'s-work',age:'1h'}];
@@ -151,7 +157,18 @@ const kact=()=>detail().querySelector('.kact');
  assert.equal(aps2.dataset.kind,'foreman-stopped');assert(aps2.textContent.includes('Max rounds'));
  const apr=w.eval("apNeedRow(needItems(lastDash).all.find(x=>x.id==='ready:hof-fr:t2'),false,'data-open-task')");
  assert(apr.textContent.startsWith('Ready to merge')&&apr.textContent.includes('agentd/item-hof-fr'),apr.textContent);
+ const apm=w.eval("apNeedRow(needItems(lastDash).all.find(x=>x.id==='ready:hof-fm:t5'),false,'data-open-task')");
+ assert(apm.textContent.startsWith('Work remaining')&&/the error path is not split yet/.test(apm.textContent),'the app reads a ready item with work remaining as ready: '+apm.textContent);
+ assert(!/Ready to merge|merge it yourself/.test(apm.textContent),'the app advises a merge while work remains: '+apm.textContent);
  w.eval("lastDash.mode=undefined");
+ // 5. a ready item with work remaining: its own tag, what remains, still its branch and Open work item.
+ for(const [id,remaining] of [['ready:hof-fm:t5','the error path is not split yet'],['ready:hof-fh:t6','The migration example is missing']]){
+  assert.equal(tag(id),'Work remaining',id);
+  await go('#inbox?item='+encodeURIComponent(id));assert.equal(detail().dataset.id,id);
+  const rm=detail().querySelector('[data-foreman="remaining"]');assert(rm&&rm.textContent==='Work remains: '+remaining,'no remaining line: '+detail().textContent);
+  assert(detail().querySelector('[data-foreman="branch"]'),'the branch went');
+  assert(!/Ready to merge/i.test(detail().textContent),'the detail says ready to merge while work remains');
+ }
  assert(!errors.length,errors.join('\n'));
  console.log('dash_foreman_inbox: ok',phone?'phone':'desktop',process.env.DASH_UI_THEME||'light');
  process.exit(0);

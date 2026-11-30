@@ -11,6 +11,9 @@
 //     only where the server offers retry) or Follow up (the Session's box, #670). A running task has no strip; another
 //     person's task has one with no actions; when /api/checks, /api/taskdetail and /api/review cannot be read the
 //     strip still shows the verdict and the snapshot's check state, and offers no push it cannot check.
+// #106 (libraos/engine): a done task whose worker named work it did not do (remaining, on the snapshot's row or in
+//     GET /api/taskdetail) keeps its check result (Check passed) but its delivery reads Delivery incomplete, never
+//     Delivered, though the server's delivery outcome says accepted; the strip and Details say what remains.
 // DASH_UI_DOM_MODULE=/path/to/jsdom DASH_UI_PHONE=0|1 DASH_UI_THEME=light|dark node testdata/dash_appresult.cjs dash.html
 'use strict';
 const fs=require('fs'),assert=require('assert');
@@ -30,12 +33,15 @@ const open=[
 const done=[
  {...base,what:'handoff',ref:'hof-ok',title:'Ship the docs '+evil,state:'done',worker:'claude',mark:'done',branch:'agentd/hof-ok',check_state:'passed',result:'claude · done · 14 min · $1.25 · check passed'},
  {...base,what:'handoff',ref:'hof-fail',title:'Speed up the build',state:'done',worker:'codex',mark:'failed',failed:true,branch:'agentd/hof-fail',check_state:'timed_out'},
+ {...base,what:'handoff',ref:'hof-rem',title:'Split the parser',state:'done',worker:'claude',mark:'done',branch:'agentd/hof-rem',check_state:'passed',remaining:'the error path is not split yet'},
+ {...base,what:'handoff',ref:'hof-rem2',title:'Rename the flags',state:'done',worker:'claude',mark:'done',branch:'agentd/hof-rem2',check_state:'passed'},
  {...base,what:'handoff',ref:'hof-bobs',title:'Bob’s finished task',state:'done',worker:'claude',mark:'done',from:'s-bob',from_user:'bob',mine:false,branch:'agentd/hof-bobs',check_state:'passed'}];
 const WORDS={'hof-run':'Working','hof-blk':'Waiting','hof-new':'Not started','hof-bad':'Failed','hof-ok':'Done','hof-fail':'Failed'};
 const snap=o=>({user:'alice',role:'owner',now,team:false,handoff_list:open,done,sessions:[],left:[],unlinked:[],inbox:[],waiting:[],claims:[],messages:[],counts:{},handoffs:{},host_states:{},checkouts:['/r/demo'],dispatch:true,terminal:true,...o});
 const appSnap=()=>snap({mode:'app',watchdog:{running:true,start:'agentd install'},spend_today:{usd:2.05,workers:2,unpriced:0,pending:0}});
-const checks=id=>id==='hof-ok'?{handoff:id,check:'go test ./...',runs:[{result:'passed',actor:'w-ok',at:now,tests:'12 tests',wall_s:40}]}:id==='hof-bad'?{handoff:id,check:'go test ./...',runs:[{result:'failed',actor:'w-bad',at:now,tests:'30 tests',failure:'TestUpload'}]}:{handoff:id,check:'',runs:[],none:'This task has no check.'};
-const detail=id=>({handoff:id,tool:'claude',branch:'agentd/'+id,cost:{usd:id==='hof-ok'?1.25:0.8,minutes:id==='hof-ok'?14:6},budget:{none:'No budget.'},delivery:{outcome:id==='hof-ok'?'accepted':'open',reason:'Its check passed.'}});
+const checks=id=>/^hof-(ok|rem2?)$/.test(id)?{handoff:id,check:'go test ./...',runs:[{result:'passed',actor:'w-ok',at:now,tests:'12 tests',wall_s:40}]}:id==='hof-bad'?{handoff:id,check:'go test ./...',runs:[{result:'failed',actor:'w-bad',at:now,tests:'30 tests',failure:'TestUpload'}]}:{handoff:id,check:'',runs:[],none:'This task has no check.'};
+const REPORT='libraos-engine factory report --json';
+const detail=id=>({handoff:id,tool:'claude',branch:'agentd/'+id,cost:{usd:id==='hof-ok'?1.25:0.8,minutes:id==='hof-ok'?14:6},budget:{none:'No budget.'},delivery:{outcome:/^hof-(ok|rem2?)$/.test(id)?'accepted':'open',reason:'Its check passed.',...(/^hof-rem2?$/.test(id)?{report:REPORT}:{})},...(id==='hof-rem2'?{remaining:'the old names still parse'}:{})});
 const review=id=>({handoff:id,enabled:true,may:true,branch:'agentd/'+id,base_branch:'main',head:'abc1234',repo:'acme/demo-repo',title:'Ship the docs',body:'Body',added:3,deleted:1,files:[{path:'docs/a.md',added:3,deleted:1,diff:'+x'}]});
 function load(path,dash,o={}){const errors=[],posts=[],hits={},vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
  const dom=new JSDOM(html,{url:'http://127.0.0.1:21470'+path,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
@@ -130,6 +136,23 @@ const said=n=>{const c=n.cloneNode(true);c.querySelectorAll('[aria-hidden="true"
   assert(!s.hidden&&/Done/.test(q('[data-k="verdict"]',s).textContent),'no strip when the result routes fail');
   assert.equal(q('[data-k="check"] dd',s).textContent,'Check passed','the snapshot\'s check state is not used');assert.equal(q('[data-k="branch"] dd',s).textContent,'agentd/hof-ok');assert.equal(q('[data-k="cost"] dd',s).textContent,'$1.25','the cost from the result line');
   assert(!q('[data-act="open_pr"]',s),'a push offered that could not be checked');assert.equal(posts.length,0);
+  assert(!errors.length,errors.join('\n'));dom.window.close()}
+ // #106: a passed check with work remaining: the check stays passed, the delivery is incomplete, never Delivered.
+ {const {dom,w,doc,errors,settle,q}=load('/',appSnap());await settle();
+  for(const [id,rem] of [['hof-rem','the error path is not split yet'],['hof-rem2','the old names still parse']]){
+   w.appTaskOpen(id);await settle();const s=doc.getElementById('app-result');assert(!s.hidden&&s.dataset.hid===id,'no strip for '+id);
+   const v=q('[data-k="verdict"]',s);assert(q('.tmark[data-mark="done"]',v),'the task mark changed: '+v.textContent);
+   const dv=q('.app-verdict',v);assert(dv,'no delivery verdict on '+id+': '+v.textContent);assert.equal(dv.textContent,'Delivery incomplete');assert.equal(dv.dataset.outcome,'incomplete');
+   assert(!/\bDelivered\b/.test(s.textContent),id+' reads as delivered with work remaining: '+s.textContent);
+   assert.equal(q('[data-k="check"] dd',s).textContent,'Check passed · 12 tests','the check result was not kept for '+id);
+   assert.equal(q('[data-k="remaining"] dd',s).textContent,rem,'the strip does not say what remains for '+id);
+   assert(!/ready to merge/i.test(s.textContent),'merge-ready advice with work remaining');
+   const sec=doc.querySelector('#app-panel-details [data-sec="delivery"]');assert(sec,'no Details delivery for '+id);
+   assert.equal(q('.app-verdict',sec).textContent,'Delivery incomplete');assert(sec.textContent.includes('Work remains: '+rem),'Details does not say what remains: '+sec.textContent);
+   assert.equal(q('h4 .cli-copy',sec).dataset.cli,REPORT,'Details lost the report command when marking '+id+' incomplete')}
+  // The done task with nothing remaining still reads Delivered.
+  w.appTaskOpen('hof-ok');await settle();assert.equal(q('#app-result .app-verdict').textContent,'Delivered');assert(!q('#app-result [data-k="remaining"]'));
+  assert.equal(q('#app-panel-details [data-sec="delivery"] h4 .cli-copy').dataset.cli,'libraos-engine factory report','Details lost the fallback when no report was provided');
   assert(!errors.length,errors.join('\n'));dom.window.close()}
  console.log('dash_appresult: ok',phone?'phone':'desktop',theme);
 })().catch(e=>{console.error(e);process.exit(1)});
