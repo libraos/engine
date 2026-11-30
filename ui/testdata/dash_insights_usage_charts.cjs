@@ -48,16 +48,17 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
 (async()=>{
  let dom=open('#insights/usage'),w=dom.window,doc=w.document;await settle();assert(!errors.length,errors.join('\n'));
  const $=id=>doc.getElementById(id),charts=()=>doc.querySelector('#ix-usage [data-ix-charts]'),pick=async v=>{const r=$('ix-range');r.value=v;r.dispatchEvent(new w.Event('change'));await settle()};
- // The period: 24 hours, 7 days and 30 days, 7 days first.
- assert.deepEqual([...$('ix-range').options].map(o=>o.value),['24h','7d','30d','dates']);assert.equal($('ix-range').value,'7d');
+ // The period: 24 hours, 7 days and 30 days, 24 hours first.
+ assert.deepEqual([...$('ix-range').options].map(o=>o.value),['24h','7d','30d','dates']);assert.equal($('ix-range').value,'24h');
  assert.deepEqual([...doc.querySelectorAll('#ix-range-segments button')].map(b=>b.textContent),['24 hours','7 days','30 days','Dates']);
  assert($('ix-from').hidden&&$('ix-to').hidden,'the date fields show before Dates is chosen');
- assert.equal(reads().at(-1).get('since'),'7d');
+ assert.equal(reads().at(-1).get('since'),'24h');
  const unpriced=()=>doc.querySelector('#ix-usage [data-ix-unpriced-models]');
  assert(unpriced(),'missing pricing guidance');
  assert.equal(unpriced().textContent,'Models without prices: helper-model (2 workers), model-<b>literal</b> (1 worker). Set their prices in [budget.prices].');
  assert(!unpriced().querySelector('b'),'a model name was interpreted as HTML');
  // Seven days: seven day buckets, labels the bucket's date on the answer's clock.
+ await pick('7d');assert(/range=7d/.test(w.location.hash),w.location.hash);
  let c=charts();assert(c,'no charts on Usage');assert.deepEqual([...c.querySelectorAll('[data-ix-chart]')].map(x=>x.dataset.ixChart),['tasks','tokens','cost']);
  assert.equal(c.querySelectorAll('[data-ix-chart="tasks"] [data-ix-bucket]').length,7);
  assert.deepEqual([...c.querySelectorAll('[data-ix-chart="tasks"] [data-ix-tick]')].map(t=>t.textContent).slice(0,1),['11-14']);
@@ -74,7 +75,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert(/^2026-11-20 12:00 Asia\/Shanghai\nHandoffs: 3$/.test(hits[23].querySelector('title').textContent),hits[23].querySelector('title').textContent);
  // Bars: one per busy bucket, as high as its value; tokens stacked (input not cached, cache read, output).
  const bars=[...c.querySelectorAll('[data-ix-chart="tasks"] rect[data-ix-part="handoffs"]')].map(r=>r.dataset.ixValue);assert.deepEqual(bars,['1','3']);
- const tok=[...c.querySelectorAll('[data-ix-chart="tokens"] rect[data-ix-part]')].slice(-3).map(r=>r.dataset.ixPart+'='+r.dataset.ixValue);assert.deepEqual(tok,['fresh=2000','cache_read_tokens=3000','output_tokens=400']);
+ const tok=[...c.querySelectorAll('[data-ix-chart="tokens"] rect[data-ix-part]')].slice(-3).map(r=>r.dataset.ixPart+'='+r.dataset.ixValue);assert.deepEqual(tok,['fresh=5000','cache_read_tokens=3000','output_tokens=400']);
  assert.deepEqual([...c.querySelectorAll('[data-ix-chart="tokens"] .mchart-key span')].map(s=>s.textContent),['Input, not cached','Cache read','Output']);
  for(const r of c.querySelectorAll('rect[data-ix-part]'))assert(Number(r.getAttribute('height'))>0&&Number(r.getAttribute('y'))>=0,'a bar outside the chart');
  // Totals in the headings; cost with an unpriced attempt is a lower bound.
@@ -82,7 +83,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  assert(/A lower bound: 3 unpriced, 1 running attempts/.test(c.querySelector('[data-ix-chart="cost"] .ov-chart-note').textContent));
  // Accessible: each chart is an image with a label, and a data table has every bucket.
  for(const svg of c.querySelectorAll('svg'))assert.equal(svg.getAttribute('role'),'img');
- assert(/^Tokens per hour, 24 hours in Asia\/Shanghai, 10\.8k in all\./.test(c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label')),c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label'));
+ assert(/^Tokens per hour, 24 hours in Asia\/Shanghai, 16\.8k in all\./.test(c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label')),c.querySelector('[data-ix-chart="tokens"] svg').getAttribute('aria-label'));
  const table=doc.querySelector('#ix-usage [data-ix-series-table]');assert.equal(table.querySelector('h2').textContent,'By hour');assert.equal(table.querySelectorAll('tbody tr').length,24);
  assert.deepEqual([...table.querySelectorAll('tbody tr:last-child td')].map(t=>t.textContent),['2026-11-20 12:00','3','2','5.0k','3.0k','400','13 min','≥ $1.50']);
  const costs=[...table.querySelectorAll('tbody tr td:last-child')].map(td=>td.textContent);
@@ -129,7 +130,7 @@ const reads=()=>requests.filter(r=>r.startsWith('GET /api/insights?')).map(r=>ne
  // An old Worker usage link with 90 days opens Usage & cost on 90 days.
  dom=open('#insights/workers?range=90d');w=dom.window;doc=w.document;await settle();assert(!doc.getElementById('page-usage').hidden);assert.equal(doc.getElementById('ix-range').value,'90d');assert.equal(reads().at(-1).get('since'),'90d');assert(/^#insights\/usage\?range=90d/.test(w.location.hash),w.location.hash);w.close();
  // A range that is no period is ignored.
- dom=open('#insights/usage?range=evil%3Cb%3E');w=dom.window;doc=w.document;await settle();assert.equal(doc.getElementById('ix-range').value,'7d');assert.equal([...doc.getElementById('ix-range').options].length,4);w.close();
+ dom=open('#insights/usage?range=evil%3Cb%3E');w=dom.window;doc=w.document;await settle();assert.equal(doc.getElementById('ix-range').value,'24h');assert.equal([...doc.getElementById('ix-range').options].length,4);w.close();
  // Dates: From and To show; with no From nothing is read and the view asks for one.
  dom=open('#insights/usage');w=dom.window;doc=w.document;await settle();{const $=id=>doc.getElementById(id),n0=reads().length;
   const set=async(id,v)=>{$(id).value=v;$(id).dispatchEvent(new w.Event('change'));await settle()};
