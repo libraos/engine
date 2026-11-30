@@ -3477,8 +3477,9 @@ function lessonActs(x){const show=el('button',{type:'button',onclick:()=>lessonS
 function foremanStop(x){return !!(x&&x.foreman&&/^(question|spec|ready|stopped)$/.test(x.kind||''))}
 function foremanAsk(x){return foremanStop(x)&&!!x.approval&&(x.kind==='question'||x.kind==='spec')}
 const FOREMAN_TAGS={question:['Foreman question','b'],spec:['Foreman spec','b'],ready:['Ready to merge','b'],stopped:['Stopped','r'],remaining:['Work remaining','a']};
+function foremanRemaining(x){return taskRemaining(x,inboxHandoff(x))}
 // foremanTag: a ready item whose work names what remains (libraos/engine#106, region:remaining) is not ready to merge.
-function foremanTag(x){return x.kind==='ready'&&taskRemaining(x)?FOREMAN_TAGS.remaining:FOREMAN_TAGS[x.kind]}
+function foremanTag(x){return x.kind==='ready'&&foremanRemaining(x)?FOREMAN_TAGS.remaining:FOREMAN_TAGS[x.kind]}
 const FOREMAN_DASH_ONLY='Answer it in the dash: a foreman stop moves only on a person’s click there, and an answer relayed from a terminal moves nothing.';
 function foremanAnswerActs(x){const id=x.approval,send=(decision,note)=>({action:'approval_answer',id,decision,...(note?{note}:{})});
   if(x.can_answer===false)return [el('span',{class:'mute'},x.self?capFirst(x.answer_hint||'waiting for someone else to answer'):'Waiting for '+(x.required_role?'a '+x.required_role:'an owner')+' to answer; your role cannot'+(x.answer_hint?': '+x.answer_hint:''))];
@@ -3498,7 +3499,7 @@ function foremanCmdRow(c){return el('div',{class:'foreman-cmd'},el('code',{},c),
 function foremanFacts(x){
   if(foremanAsk(x))return [el('div',{class:'ib-msg'},x.title),x.can_answer!==false&&pageMay('approval_answer')?el('div',{class:'ib-goal'},'Only a click here passes this stop; an answer relayed from a terminal moves nothing.'):null];
   const branch=x.branch?el('div',{class:'ib-dsub','data-foreman':'branch'},'Branch ',el('code',{},x.branch),x.head?el('span',{title:x.head},' at '+String(x.head).slice(0,12)):null,' ',el('button',{type:'button',class:'linkish','aria-label':'Copy: '+x.branch,onclick:()=>chatCopy(x.branch)},'Copy')):null;
-  if(x.kind==='ready')return [el('div',{class:'ib-msg'},x.title),branch,taskRemaining(x)?el('div',{class:'ib-goal','data-foreman':'remaining'},'Work remains: '+taskRemaining(x)):null,x.next_step?el('div',{class:'ib-goal','data-foreman':'next'},x.next_step):null];
+  if(x.kind==='ready'){const rem=foremanRemaining(x);return [el('div',{class:'ib-msg'},x.title),branch,rem?el('div',{class:'ib-goal','data-foreman':'remaining'},'Work remains: '+rem):null,x.next_step?el('div',{class:'ib-goal','data-foreman':'next'},x.next_step):null]}
   const cmds=foremanCmds(x.next_step);
   return [el('div',{class:'failure-reason','data-foreman':'why'},el('b',{},'Why: '),x.failure?capFirst(plainText(words(x.failure))):x.title),branch,
     x.next_step?el('div',{class:'foreman-next','data-foreman':'next'},el('b',{},'Next, at your own terminal:'),...(cmds.length?cmds.map(foremanCmdRow):[el('div',{},x.next_step)])):null]}
@@ -3512,7 +3513,7 @@ function apForeman(x){const ap=bs=>{for(const b of bs)if(b&&b.tagName==='BUTTON'
   if(foremanAsk(x)){if(PENDING[x.approval])return {acts:[el('span',{class:'ap-mute',role:'status'},PENDING[x.approval])],notes:[]};
     if(x.can_answer!==false&&!pageMay('approval_answer'))return {acts:[],notes:[el('div',{class:'ap-where','data-where':'foreman'},el('span',{class:'ap-mute'},'The app does not answer approvals. '+FOREMAN_DASH_ONLY))]};
     return {acts:ap(foremanAnswerActs(x)).map(b=>b&&b.tagName==='SPAN'?(b.className='ap-mute',b):b),notes:[]}}
-  if(x.kind==='ready'){const rem=taskRemaining(x);return {acts:[],notes:[x.branch?el('div',{class:'ap-mute','data-foreman':'branch'},'Branch '+x.branch+(x.head?' at '+String(x.head).slice(0,12):'')+(rem?'.':'. Review and merge it yourself; '+PRODUCT+' never merges it.')):null,rem?el('div',{class:'ap-mute','data-foreman':'remaining'},'Work remains: '+rem):null].filter(Boolean)}}
+  if(x.kind==='ready'){const rem=foremanRemaining(x);return {acts:[],notes:[x.branch?el('div',{class:'ap-mute','data-foreman':'branch'},'Branch '+x.branch+(x.head?' at '+String(x.head).slice(0,12):'')+(rem?'.':'. Review and merge it yourself; '+PRODUCT+' never merges it.')):null,rem?el('div',{class:'ap-mute','data-foreman':'remaining'},'Work remains: '+rem):null].filter(Boolean)}}
   const cmds=foremanCmds(x.next_step);return {acts:[],notes:cmds.length?[apWhere('foreman-stopped','Next, at your own terminal:',cmds)]:x.next_step?[el('div',{class:'ap-mute'},x.next_step)]:[]}}
 // end:foreman-stops
 // One row of what waits on the user: an inbox item, a pending approval or

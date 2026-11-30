@@ -19,6 +19,7 @@ const now=new Date().toISOString(),evil='<img src=x onerror=alert(1)>',phone=pro
 const base={from:'s-alice',from_user:'alice',to:'any',project:'acme/repo',updated_ago:'1m'};
 const root=(id,goal)=>({...base,id,goal,state:'claimed',claimer:'s-foreman',claimer_user:'alice'});
 const open=[root('hof-fq','Strict ingest'),root('hof-fs','Billing export'),root('hof-fr','Rename flags'),root('hof-fm','Split the parser'),root('hof-fx','Driver upgrade'),
+ {...root('hof-fh','Update the guide'),remaining:'The migration example is missing'},
  {...base,id:'hof-w',goal:'Worker work',state:'claimed',claimer:'s-work',claimer_user:'alice',worker:'claude',dispatched:now},
  {...base,id:'hof-sp',goal:'Plain spec',state:'claimed',claimer:'s-work',claimer_user:'alice'}];
 const qText='Foreman item hof-fq: implement stage hof-fq2 asks a question: Which schema version? '+evil+'. Approve with your answer as the note to run the stage again with it; reject to stop the item.';
@@ -32,6 +33,7 @@ const inbox=[
  {id:'ready:hof-fr:t2',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Rename flags',handoff:'hof-fr',foreman:'hof-fr',branch:'agentd/item-hof-fr',head:'0123456789abcdef0123',from:'s-alice',age:'3h',next_step:'Review and merge the item\'s branch agentd/item-hof-fr yourself (LibraOS Engine never merges it); a merged pull request linked to the item clears this, or libraos-engine foreman stop hof-fr --reason TEXT ends the item'},
  // A ready item that names work it did not do (libraos/engine#106): its passed review stays, merge advice does not.
  {id:'ready:hof-fm:t5',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Split the parser',handoff:'hof-fm',foreman:'hof-fm',branch:'agentd/item-hof-fm',from:'s-alice',age:'3h',remaining:'the error path is not split yet',next_step:'Review and merge the item\'s branch agentd/item-hof-fm yourself'},
+ {id:'ready:hof-fh:t6',kind:'ready',title:'foreman item ready for your merge: review passed',goal:'Update the guide',handoff:'hof-fh',foreman:'hof-fh',branch:'agentd/item-hof-fh',from:'s-alice',age:'3h'},
  // As before: a worker's own question, and a spec approval that is no foreman's.
  {id:'question:hof-w:t3',kind:'question',title:'claude worker asks: Keep the aliases?',handoff:'hof-w',from:'s-work',claimer:'s-work',worker:'claude',age:'5m'},
  {id:'spec:apr-p',kind:'spec',title:'Spec ready for approval',approval:'apr-p',handoff:'hof-sp',from:'s-work',age:'1h'}];
@@ -160,11 +162,13 @@ const kact=()=>detail().querySelector('.kact');
  assert(!/Ready to merge|merge it yourself/.test(apm.textContent),'the app advises a merge while work remains: '+apm.textContent);
  w.eval("lastDash.mode=undefined");
  // 5. a ready item with work remaining: its own tag, what remains, still its branch and Open work item.
- assert.equal(tag('ready:hof-fm:t5'),'Work remaining');
- await go('#inbox?item='+encodeURIComponent('ready:hof-fm:t5'));assert.equal(detail().dataset.id,'ready:hof-fm:t5');
- const rm=detail().querySelector('[data-foreman="remaining"]');assert(rm&&rm.textContent==='Work remains: the error path is not split yet','no remaining line: '+detail().textContent);
- assert(detail().querySelector('[data-foreman="branch"]'),'the branch went');
- assert(!/Ready to merge/.test(detail().textContent),'the detail says ready to merge while work remains');
+ for(const [id,remaining] of [['ready:hof-fm:t5','the error path is not split yet'],['ready:hof-fh:t6','The migration example is missing']]){
+  assert.equal(tag(id),'Work remaining',id);
+  await go('#inbox?item='+encodeURIComponent(id));assert.equal(detail().dataset.id,id);
+  const rm=detail().querySelector('[data-foreman="remaining"]');assert(rm&&rm.textContent==='Work remains: '+remaining,'no remaining line: '+detail().textContent);
+  assert(detail().querySelector('[data-foreman="branch"]'),'the branch went');
+  assert(!/Ready to merge/i.test(detail().textContent),'the detail says ready to merge while work remains');
+ }
  assert(!errors.length,errors.join('\n'));
  console.log('dash_foreman_inbox: ok',phone?'phone':'desktop',process.env.DASH_UI_THEME||'light');
  process.exit(0);

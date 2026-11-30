@@ -130,6 +130,18 @@ const shown=n=>{for(let x=n;x&&x.nodeType===1;x=x.parentElement)if(x.hidden)retu
  ({w,doc,errors}=await load('/panel',{...snap,handoff_list:[],waiting:[],inbox:[],watchdog:{running:true}}));
  assert(!errors.length,errors.join('\n'));assert(doc.getElementById('ap-inbox').hidden,'empty Needs you shows');assert(doc.getElementById('ap-project').hidden,'a switch with no projects');
  assert(doc.getElementById('ap-watchdog').hidden,'the watchdog line shows while one runs');assert(/No tasks yet/.test(doc.getElementById('ap-list').textContent));w.close();
+ const ready={id:'ready:hof-ready:1',kind:'ready',title:'foreman item ready for your merge: review passed',handoff:'hof-ready',foreman:'hof-ready',branch:'agentd/item-hof-ready',from:'s-alice',age:'3h'};
+ const remaining='The migration example is missing';
+ ({w,doc,errors,settle}=await load('/panel',{...snap,handoff_list:[task('hof-ready',{remaining})],waiting:[],inbox:[ready]}));
+ const readyRow=q('#ap-inbox [data-kind="foreman-ready"]');assert(readyRow,'no foreman item in Needs you');
+ assert(!/Ready to merge|merge it yourself/i.test(readyRow.textContent),'the panel advises a merge while work remains: '+readyRow.textContent);
+ assert.equal(q('.ap-ntext b',readyRow).textContent,'Work remaining');
+ assert.equal(q('[data-foreman="remaining"]',readyRow)?.textContent,'Work remains: '+remaining);
+ assert.equal(q('[data-foreman="branch"]',readyRow)?.textContent,'Branch '+ready.branch+'.');
+ click(q('[data-ap-open]',readyRow));await settle();
+ assert.equal($('ap-task').dataset.hid,'hof-ready');
+ assert(!/Ready to merge/i.test($('ap-task').textContent),'the task panel says ready to merge while work remains');
+ assert(!errors.length,errors.join('\n'));w.close();
  // At / the full app is unchanged: no panel.
  ({w,doc,errors}=await load('/',snap));assert(!errors.length,errors.join('\n'));
  assert(doc.body.classList.contains('app-mode')&&!doc.body.classList.contains('panel-mode'),'the full app changed at /');assert(doc.getElementById('app-panel').hidden&&!doc.getElementById('app-shell').hidden,'the panel shows at /');w.close();
