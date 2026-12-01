@@ -38,9 +38,9 @@ const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),sett
 const go=async h=>{w.location.hash=h;await settle()};
 const shown=()=>[...doc.querySelectorAll('#page-settings .set-group')].filter(n=>!n.hidden).map(n=>n.id);
 const text=id=>doc.getElementById(id).textContent;
-const want=[['Server',[['agents','Agents'],['models','Models and prices'],['workers','Workers'],['repositories','Repositories'],['roles','Roles'],['sessions','Sessions on this host'],['triggers','Triggers'],['connections','Connections'],['terminal','Terminal'],['diagnostics','Diagnostics']]],['Access',[['users','Users'],['permissions','Permissions'],['history','Change history']]],['Personal',[['personal','Personal'],['app','Install as an app']]]];
+const want=[['Server',[['agents','Agents'],['models','Models and prices'],['workers','Workers'],['repositories','Repositories'],['roles','Roles'],['sessions','Sessions on this host'],['triggers','Triggers'],['connections','Connections'],['terminal','Terminal'],['diagnostics','Diagnostics']]],['Access',[['users','Users'],['permissions','Permissions'],['history','Change history'],['audit','Audit log']]],['Personal',[['personal','Personal'],['app','Install as an app']]]];
 // Sections drawn elsewhere: Team's code draws these three at #settings/ID; these link out.
-const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',users:'#team/users',permissions:'#team/permissions'};
+const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',audit:'#audit',users:'#team/users',permissions:'#team/permissions'};
 (async()=>{
  await settle();assert(!errors.length,errors.join('\n'));
  // The section list replaces the tabs, in the panel, grouped as the design has it.
@@ -165,7 +165,7 @@ const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',
  assert.equal(cv['Gateway'],'Owners see this');assert.equal(cv['Server address'],'Owners see this');assert.equal(cv['Synced repos'],'acme/one');
  await go('#settings/terminal');assert(text('set-terminal').includes('Owners see this')&&!text('set-terminal').includes('Off (the default)'),'Terminal reads a default');
  await go('#settings/history');
- assert(!doc.querySelector('#settings-sections a[data-section="triggers"]'),'a non-owner sees Triggers in Settings');
+ assert(!doc.querySelector('#settings-sections a[data-section="triggers"]'),'a non-owner sees Triggers in Settings');assert(!doc.querySelector('#settings-sections a[data-section="audit"]'),'a non-owner sees the Audit log in Settings');
  assert(doc.querySelector('#settings-sections a[data-section="repositories"]'),'Repositories is not in Settings');
  await go('#settings/workers');assert(doc.getElementById('set-triggers').hidden,'a non-owner sees the Triggers line');assert(![...doc.querySelectorAll('#set-workers-body tr')].some(r=>/Triggers/.test(r.textContent)),'a non-owner sees the Triggers row');
  assert(!errors.length,errors.join('\n'));

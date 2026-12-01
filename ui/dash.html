@@ -125,6 +125,7 @@ main{flex:1;overflow-y:auto;min-height:0;padding:24px 24px 48px;min-width:0}
 .textpage{max-width:72ch;display:grid;gap:12px}.textpage .runs{margin:0}.textpage p{margin:0 0 8px}.textpage dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:6px 12px;margin:0}.textpage dt{color:var(--mute)}.textpage dd{margin:0}
 .textpage fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 16px}.textpage fieldset label{display:inline-flex;gap:6px;align-items:center}.textpage legend{padding:0;margin-bottom:6px;color:var(--mute);font-size:var(--fs-s)}
 #page-settings{max-width:1100px}.set-toolbar{display:flex;align-items:center;justify-content:space-between}.set-toolbar h2{margin:0}.set-group[hidden]{display:none}.set-group{padding:20px;min-width:0}.set-section{margin:16px 0}.set-section h3{margin:8px 0}.set-form{display:grid;gap:10px;max-width:420px}.set-form>button{justify-self:start}.set-check{display:flex;align-items:center;gap:8px}.set-actions{display:flex;flex-wrap:wrap;gap:6px}.set-failure,#set-error{color:var(--red)}#set-invite-once{margin-top:16px;padding:12px;background:var(--sunk);border-radius:var(--r-s)}#set-invite-once input{display:block;width:100%;margin:8px 0}#pwchange{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;background:var(--bg)}#pwchange[hidden]{display:none}#pwchange main{display:block;width:min(420px,100%);padding:24px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}#pwchange form{display:grid;gap:10px;margin:16px 0}#pwchange label{display:grid;gap:4px;font-size:12px}#pwchange input{width:100%;font-size:13px}#pwchange-error{color:var(--red)}#pwchange-error:empty{display:none}.pwchange-foot{display:flex;gap:8px;flex-wrap:wrap}.set-group td{overflow-wrap:anywhere}.set-group dl{grid-template-columns:140px minmax(0,1fr)}
+#page-audit{max-width:1200px}.aud-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:12px 0}.aud-filters label{display:grid;gap:4px;font-size:12px}.aud-filters input,.aud-filters select{width:150px}.aud-verify{margin:8px 0}.aud-verify[data-aud-verify=failed]{color:var(--red)}.aud-pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}#page-audit td{overflow-wrap:anywhere}
 /* the top bar (dash-review REQUIRED 2, M): the title shrinks with an ellipsis, so the counts, Search and Account
    stay one group at the right on every page, a phone's too; the counts read as links */
 header h1{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1686,6 +1687,25 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   <div id="trig-body" class="trig-col"></div>
 </div>
 <!-- end:page-triggers -->
+<!-- region:page-audit: the audit log for owners; drawn by region:audit in the script -->
+<div id="page-audit" class="page textpage" hidden><a class="page-back" href="#settings">← Settings</a>
+  <div class="set-toolbar"><div><h2>Audit log</h2><p class="mute set-desc">Every recorded action, refused ones included: who, through what, on which target, and the result. Newest first. Reading it records nothing.</p></div><button type="button" id="aud-refresh">Refresh</button></div>
+  <p class="aud-verify" id="aud-verify" role="status"></p>
+  <form id="aud-controls" class="aud-filters" aria-label="Filter the audit log">
+    <label for="aud-since">From<input id="aud-since" name="since" placeholder="24h, 7d or 2026-11-13" autocomplete="off"></label>
+    <label for="aud-until">Until<input id="aud-until" name="until" placeholder="2026-11-14" autocomplete="off"></label>
+    <label for="aud-actor">Actor<input id="aud-actor" name="actor" autocomplete="off"></label>
+    <label for="aud-action">Action starts with<input id="aud-action" name="action" placeholder="mcp: or POST /api/action" autocomplete="off"></label>
+    <label for="aud-target">Target<input id="aud-target" name="target" placeholder="hof-..." autocomplete="off"></label>
+    <label for="aud-project">Project<input id="aud-project" name="project" placeholder="owner/repo" autocomplete="off"></label>
+    <label for="aud-result">Result<select id="aud-result" name="result"><option value="">Any</option><option value="ok">ok</option><option value="refused">refused</option><option value="error">error</option></select></label>
+    <button type="submit" class="primary" id="aud-apply">Apply</button><button type="button" id="aud-clear">Clear</button><button type="button" id="aud-export">Export CSV</button>
+  </form>
+  <p id="aud-error" class="set-failure" role="alert" hidden></p><p id="aud-status" class="mute" role="status"></p>
+  <div id="aud-body"></div>
+  <div class="aud-pager" id="aud-pager"></div>
+</div>
+<!-- end:page-audit -->
 <!-- region:page-setup: the first-run wizard (#488); drawn by region:setup in the script -->
 <div id="page-setup" class="page textpage" hidden><div id="setup-body"></div></div>
 <!-- end:page-setup -->
@@ -2186,6 +2206,7 @@ const SET_SECTIONS=[
   {id:'users',group:'Access',title:'Users',sub:'invite, reset, disable; on Team',href:'#team/users'},
   {id:'permissions',group:'Access',title:'Permissions',sub:'who has which role where; on Team',href:'#team/permissions'},
   {id:'history',group:'Access',title:'Change history',sub:'who changed what',ownerOnly:'Change history',desc:'Every change made from Settings or '+CLI+' config set.'},
+  {id:'audit',group:'Access',title:'Audit log',sub:'every recorded action',href:'#audit',owner:true},
   {id:'personal',group:'Personal',own:true,title:'Personal',sub:'notifications, theme, shortcuts',desc:'Your theme, sign-in and notifications. These are yours and change nothing for others.'},
   {id:'app',group:'Personal',own:true,title:'Install as an app',sub:'desktop and phone',desc:'Open the server in its own window, from the dock or the home screen.'}],
   SET_IDS=SET_SECTIONS.filter(x=>!x.href).map(x=>x.id),SET_TEAM=Object.fromEntries(SET_SECTIONS.filter(x=>x.team).map(x=>[x.id,x.team]));
@@ -6521,6 +6542,50 @@ function trigReadable(){return settingsOwner()||!!USER&&!!(lastDash&&lastDash.ho
 function trigEnter(){if(lastDash&&!trigReadable())trigDenied();else trigLoad()}
 dashPage('triggers',{title:'Triggers',panel:false,enter:trigEnter,unlock:trigEnter,render(){if(ROUTE.item!=='triggers'||!TRIG.data)return;if(!trigReadable())trigDenied();else if((TRIG.data.scope==='own')===settingsOwner())trigLoad()},leave(){TRIG.request++}});
 // end:triggers
+// region:audit: the Audit log page for owners. GET /api/audit with order=desc reads a page of records
+// newest first under the filters (time range, actor, action prefix, target, project, result); each row
+// says whether an agent acted (a CLI command from an agent's shell, a worker, an MCP session, Chat) and
+// the person it acted for. Older and Newer page by id; Export CSV downloads every row the same filters
+// select (format=csv); the line above the filters is the chain's verify state (verify=1). Every request
+// is a GET, so reading the log records nothing. Anyone but an owner reads a card saying it is
+// owner-only, and nothing is asked of the server (which refuses them anyway).
+const AUD={request:0,verifyRequest:0,records:[],before:0,newer:[],more:false},AUD_FIELDS=['since','until','actor','action','target','project','result'],AUD_PAGE=100;
+function audFilters(){const p=new URLSearchParams();for(const k of AUD_FIELDS){const v=$('aud-'+k).value.trim();if(v)p.set(k,v)}return p}
+function audFill(params){for(const k of AUD_FIELDS)$('aud-'+k).value=params&&params.get(k)||''}
+function audQuery(extra){const p=audFilters();p.set('order','desc');for(const [k,v] of Object.entries(extra||{}))if(v)p.set(k,String(v));return p.toString()}
+// audGet: one GET; a refusal is marked denied, any other failure says the server's words.
+async function audGet(q){const r=await fetch('/api/audit?'+q,{cache:'no-store',headers:auth()}),t=await r.text();if(r.status===403||r.status===401){const e=new Error('The audit log is owner-only.');e.denied=true;throw e}
+  if(!r.ok)throw new Error(t.trim()||'Could not read the audit log (HTTP '+r.status+').');return JSON.parse(t)}
+function audDenied(){AUD.request++;AUD.verifyRequest++;$('aud-status').textContent='';$('aud-error').hidden=true;$('aud-controls').hidden=true;$('aud-verify').replaceChildren();$('aud-verify').removeAttribute('data-aud-verify');$('aud-pager').replaceChildren();
+  $('aud-body').replaceChildren(el('div',{class:'state','data-aud':'owner-only'},'The audit log is owner-only. Ask '+settingsWho()+' to read it.'))}
+async function audLoad(before=0){const seq=++AUD.request;$('aud-error').hidden=true;$('aud-status').textContent='Loading the audit log…';
+  try{const d=await audGet(audQuery({limit:AUD_PAGE,before}));if(seq!==AUD.request)return;AUD.before=before;AUD.more=!!d.more;AUD.records=Array.isArray(d.records)?d.records:[];audRender();$('aud-status').textContent=''}
+  catch(e){if(seq!==AUD.request)return;if(e.denied){audDenied();return}$('aud-error').textContent=errorText(e);$('aud-error').hidden=false;$('aud-status').textContent=''}}
+// audVerify: the whole chain's check, read once per visit and on Refresh, whatever the filters.
+async function audVerify(){const seq=++AUD.verifyRequest,box=$('aud-verify');box.textContent='Checking the chain…';box.removeAttribute('data-aud-verify');
+  try{const v=(await audGet('limit=1&verify=1')).verify||{};if(seq!==AUD.verifyRequest)return;const n=v.records||0;
+    if(v.ok){box.dataset.audVerify='ok';box.textContent='Chain intact: '+n+' record'+(n===1?'':'s')+(n?', ids '+v.first_id+' to '+v.last_id:'')+(n&&!v.keyed?'. Not keyed: without audit.key_file, whoever can write the ledger could rewrite the chain whole.':'.')}
+    else{box.dataset.audVerify='failed';box.textContent='Chain check failed: '+((v.problems||[]).join('; ')||'no reason given')+'.'}}
+  catch(e){if(seq!==AUD.verifyRequest)return;if(e.denied){audDenied();return}box.dataset.audVerify='unknown';box.textContent='Could not check the chain: '+errorText(e)}}
+function audAgent(x){return x.agent?el('span',{'data-aud-agent':''},'Agent',x.session?el('small',{class:'tm-why'},' session '+x.session):null):'No'}
+function audRender(){const recs=AUD.records,head=['When','Actor','Agent','On behalf of','Action','Target','Project','Result'],cell=(v,i)=>el('td',{'data-label':head[i]},v===null||v===undefined||v===''?'—':v);
+  const rows=recs.map(x=>el('tr',{'data-aud-id':String(x.id)},[settingsWhen(x.ts),el('span',{},x.actor||'—',x.actor_kind?el('small',{class:'tm-why'},' '+x.actor_kind):null),audAgent(x),x.on_behalf_of,el('code',{},x.action),x.target,x.project,el('span',{class:x.result==='ok'?'':'set-failure'},x.result+(x.reason?': '+x.reason:''))].map(cell)));
+  $('aud-body').replaceChildren(el('div',{class:'tablewrap phone-rows'},el('table',{'data-aud':'records'},el('thead',{},el('tr',{},head.map(h=>el('th',{},h)))),el('tbody',{},rows.length?rows:el('tr',{},el('td',{colspan:head.length,class:'mute'},audFilters().toString()?'No records match these filters.':'Nothing recorded yet.'))))));
+  const page=AUD.newer.length+1;$('aud-pager').replaceChildren(
+    el('button',{type:'button','data-aud-page':'newest',disabled:!AUD.newer.length,onclick:()=>{AUD.newer=[];audLoad(0)}},'Newest'),
+    el('button',{type:'button','data-aud-page':'newer',disabled:!AUD.newer.length,onclick:()=>audLoad(AUD.newer.pop())},'Newer'),
+    el('button',{type:'button','data-aud-page':'older',disabled:!AUD.more||!recs.length,onclick:()=>{AUD.newer.push(AUD.before);audLoad(recs[recs.length-1].id)}},'Older'),
+    el('span',{class:'mute'},'Page '+page+(recs.length?' · ids '+recs[0].id+' to '+recs[recs.length-1].id:'')))}
+// audApply: the filters into the address (so a link or a reload keeps them), then the first page.
+function audApply(){routeQuery('audit',audFilters(),true);AUD.newer=[];audLoad(0)}
+async function audExport(){const b=$('aud-export');b.disabled=true;
+  try{const r=await fetch('/api/audit?'+audQuery({format:'csv'}),{cache:'no-store',headers:auth()});if(r.status===403||r.status===401){audDenied();return}if(!r.ok)throw new Error((await r.text()).trim()||'Could not export (HTTP '+r.status+').');
+    const url=URL.createObjectURL(await r.blob()),a=el('a',{href:url,download:'audit-'+new Date().toISOString().slice(0,19).replace(/[-:]/g,'').replace('T','-')+'.csv',hidden:true});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Exported the filtered audit records as CSV',true)}
+  catch(e){toast(errorText(e),false)}finally{b.disabled=false}}
+function audEnter(r){if(lastDash&&!settingsOwner()){audDenied();return}$('aud-controls').hidden=false;audFill(r&&r.params);AUD.newer=[];audLoad(0);audVerify()}
+$('aud-controls').onsubmit=e=>{e.preventDefault();audApply()};$('aud-clear').onclick=()=>{audFill(null);audApply()};$('aud-export').onclick=()=>audExport();$('aud-refresh').onclick=()=>{if(lastDash&&!settingsOwner()){audDenied();return}audLoad(AUD.before);audVerify()};
+dashPage('audit',{title:'Audit log',panel:false,rail:'settings',enter:audEnter,unlock:audEnter,render(){if(ROUTE.item==='audit'&&lastDash&&!settingsOwner()&&!$('aud-controls').hidden)audDenied()},leave(){AUD.request++;AUD.verifyRequest++}});
+// end:audit
 // region:connect: agentd connect from Settings > Agents, owners only (#466, #487: its table is there). Preview is
 // agentd connect TOOL --dry-run and changes nothing; Connect (offered after a clean preview) runs it,
 // with the backups connect makes, and names them. Only a tool name the server listed is sent.
