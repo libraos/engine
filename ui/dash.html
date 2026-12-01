@@ -734,7 +734,7 @@ body.page-chat main{padding-top:0;padding-left:0;padding-bottom:0;overflow:hidde
 .sheet::backdrop{background:var(--scrim)}.sheet form{display:flex;flex-direction:column;max-height:inherit}.sheet-head{padding:24px 24px 12px}.sheet-head p{margin:8px 0 0;color:var(--mute);overflow-wrap:anywhere}.sheet-body{padding:0 24px 16px;overflow:auto;min-height:0;display:grid;gap:12px}.sheet-field{display:grid;gap:4px;font-size:12px}.sheet-field input,.sheet-field select,.sheet-field textarea{width:100%;font-size:13px}.sheet-field textarea{min-height:80px;resize:vertical}.field-hint{color:var(--mute);font-size:12px}.field-error,.sheet-error{color:var(--red);font-size:12px}.sheet-error{margin:0 24px 12px}.issue-refusal{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--red);border-radius:6px;background:var(--raised);color:inherit;font-size:12px;text-align:left}.issue-refusal ul{margin:0;padding-left:18px;display:grid;gap:2px}.issue-refusal a{overflow-wrap:anywhere}.issue-refusal p{margin:0}.issue-refusal button{justify-self:start}.issue-refusal .issue-msg{color:var(--red)}.sheet-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line);background:var(--sunk);flex-shrink:0}.sheet .danger{background:var(--red-fill);color:#fff;border-color:var(--red-fill)}
 .sheet .views{width:max-content;max-width:100%}.sheet .views button{min-width:80px}
 #toast{display:none;background:var(--raised);color:var(--fg);box-shadow:0 8px 28px #0003;align-items:flex-start;gap:8px;z-index:30}#toast.bad{color:var(--fg)}#toast .toast-icon{color:var(--red)}#toast button{flex:none}.dr-open #toast{top:calc(var(--top) + 12px);bottom:auto}
-#now{display:none}.account{margin-left:auto;position:relative;flex:none}.account>summary{font-size:12px}.account .tokenbox{display:grid;padding:8px;gap:8px}.account .stats{display:grid;padding:8px;border-bottom:1px solid var(--line)}.account .stats button{white-space:normal}.account .menu-items{width:280px}
+#now{display:none}.account{margin-left:auto;position:relative;flex:none}.account>summary{font-size:12px}.account .tokenbox{display:grid;padding:8px;gap:8px}.account .stats{display:grid;padding:8px;border-bottom:1px solid var(--line)}.account .stats button{white-space:normal}.account .menu-items{width:280px}.acct-device{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.acct-device .tm-why{flex-basis:100%}.acct-device button{margin-left:auto;font-size:12px}
 /* the account menu as a card (#823): who you are and your role, then the pages, then Sign out; left-aligned */
 .account .menu-items.acct-card{width:288px;padding:6px;gap:0;text-align:left}
 .acct-card>*:hover{background:none}
@@ -1520,6 +1520,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   <details class="row-more account" id="account"><summary aria-label="Account and settings" title="Account"><span id="account-name">Account</span></summary><div class="menu-items acct-card">
     <div class="tokenbox acct-who"><span id="userstate"></span><span id="tokstate">Read-only</span><button id="tokset" class="primary">Unlock</button></div>
     <div class="tokenbox" id="account-nodes" aria-label="Your nodes" hidden></div>
+    <div class="tokenbox" id="account-devices" aria-label="Your devices" hidden></div>
     <div class="stats" id="account-stats"></div>
     <div class="acct-links"><a href="#settings">Settings</a><a href="#triggers" data-trig-link hidden>Triggers</a><a href="#help">Help</a><button type="button" id="keys-open" aria-keyshortcuts="Shift+?">Keyboard shortcuts</button></div>
     <div class="acct-foot"><button id="tokclear" hidden>Sign out</button></div>
@@ -2508,7 +2509,7 @@ function nodesLoad(){const req=++NODES.req;NODES.at=Date.now();
 function devicesLoad(){const req=++DEVICES.req;DEVICES.at=Date.now();
   fetch('/api/devices',{cache:'no-store',headers:auth()}).then(r=>{if(r.status===404)return null;if(!r.ok)throw httpErr(r);return r.json()})
     .then(j=>{if(req!==DEVICES.req)return;feedOk(DEVICES);DEVICES.missing=j===null;DEVICES.data=j&&Array.isArray(j.devices)?j.devices:[];DEVICES.scope=j&&typeof j.scope==='string'?j.scope:''},e=>{if(req!==DEVICES.req)return;feedFail(DEVICES,e)})
-    .then(()=>{if(req!==DEVICES.req)return;if(nodesTabShown()||teamUsersShown())teamDraw()})}
+    .then(()=>{if(req!==DEVICES.req)return;accountDevices();if(nodesTabShown()||teamUsersShown())teamDraw()})}
 function queueLoad(){const req=++QUEUE.req;QUEUE.at=Date.now();
   fetch('/api/queue',{cache:'no-store',headers:auth()}).then(r=>{if(r.status===404)return null;if(!r.ok)throw httpErr(r);return r.json()})
     .then(j=>{if(req!==QUEUE.req)return;feedOk(QUEUE);QUEUE.missing=j===null;QUEUE.data=j&&Array.isArray(j.queue)?j.queue:[]},e=>{if(req!==QUEUE.req)return;feedFail(QUEUE,e)})
@@ -2516,7 +2517,7 @@ function queueLoad(){const req=++QUEUE.req;QUEUE.at=Date.now();
 // nodeManage: the signed-in owner on the team dash acts on nodes and devices here
 // (#917); agentd app never does, and the server refuses everyone else.
 function nodeManage(){return ROLE==='owner'&&!!USER&&!(lastDash&&lastDash.mode==='app')}
-function nodeAct(o,ref,body,done){NODES.at=0;DEVICES.at=0;QUEUE.at=0;return actionSheet(o,ref,()=>{NODES.at=0;DEVICES.at=0;QUEUE.at=0;return body},done)}
+function nodeAct(o,ref,body,done){NODES.at=0;DEVICES.at=0;QUEUE.at=0;return actionSheet({...o,sent:()=>{if(ROUTE.item==='team'&&teamTarget())teamLoadDetail()}},ref,()=>{NODES.at=0;DEVICES.at=0;QUEUE.at=0;return body},done)}
 function nodeDrainButton(n){const drain=!n.drained,leases=n.leases||0;
   return el('button',{type:'button','data-write':true,'data-node-action':drain?'drain':'undrain',onclick:()=>nodeAct({title:(drain?'Drain ':'Undrain ')+n.name+'?',
       description:drain?'No new server work goes to '+n.name+'. '+(leases?leases+' running lease'+(leases>1?'s finish':' finishes')+' within '+(leases>1?'their':'its')+' budget.':'It has no running lease.')+' The same as '+CLI+' server workers drain '+n.name+'; recorded in the audit log.':n.name+' takes server work again. The same as '+CLI+' server workers undrain '+n.name+'; recorded in the audit log.',
@@ -2539,6 +2540,18 @@ function nodeInviteResult(r){const box=$('set-invite-once');box.replaceChildren(
   box.append(el('h3',{},'Copy the invitation for '+r.user+' now'),el('p',{class:'mute'},'Shown once. Pass on the link and password yourself. '+r.user+' opens the link in a browser, gives the password and chooses their own, then runs the command on the node to enrol it as '+r.worker+'.'),
     link,el('button',{type:'button',onclick:()=>chatCopy(r.link)},'Copy link'),...(pw?[pw,el('button',{type:'button',onclick:()=>chatCopy(pw.value)},'Copy password')]:[]),
     el('div',{'data-node-invite-command':''},run),el('button',{type:'button',onclick:()=>chatCopy(cmd)},'Copy command'),el('button',{type:'button',onclick:()=>{box.replaceChildren();box.hidden=true}},'Dismiss'));box.hidden=false;link.select()}
+// Your own devices (libraos/core#856): a person signed in with their own sign-in (a cookie,
+// never the shared token) revokes a device of theirs from Account > Your devices or their
+// own person page, through POST /api/devices/revoke, which holds it to their own devices
+// (an owner's to any), refuses a token and audits each request. agentd app does not serve it.
+function deviceOwnRevoke(v){return !!(USER&&COOKIE&&!TOKEN&&v&&v.person===USER&&v.state!=='revoked'&&!(lastDash&&lastDash.mode==='app'))}
+async function deviceRevokeOwn(v){const r=await fetch('/api/devices/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:v.id})});
+  if(r.status===401)dropToken();let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||j.ok===false)throw new Error(j.message||j.error||'The server returned HTTP '+r.status);return j}
+function deviceRevokeOwnButton(v){const name=v.label||v.id;
+  return el('button',{type:'button','data-device-action':'revoke-own',onclick:()=>sheet({title:'Revoke '+name+'?',danger:true,
+      description:'Your '+(v.kind||'')+' device '+v.id+(v.worker?' (worker '+v.worker+')':'')+' is refused from its next request and its open connections close. It cannot be undone: enroll it again with '+CLI+' join. Recorded in the audit log.',
+      action:'Revoke',pending:'Revoking…',onSubmit:async()=>{await deviceRevokeOwn(v);DEVICES.at=0;NODES.at=0;devicesLoad();if(ROUTE.item==='team'&&teamTarget())teamLoadDetail();toast(name+' revoked',true);return true}})},'Revoke')}
 function queueRow(q){return el('div',{class:'tm-row','data-queue':q.id},el('span',{class:'dot stale',title:'waiting for a node'}),
     el('div',{class:'tm-main'},el('b',{},q.goal||q.id),el('span',{class:'tm-why'},[q.id,q.project,q.worker,q.stage].filter(Boolean).join(' · ')),
       el('span',{class:'tm-why','data-queue-reason':''},q.queue_reason||'awaiting eligible worker poll')),
@@ -2547,7 +2560,7 @@ function queueSection(){feedFresh(QUEUE);if(QUEUE.missing||!QUEUE.data&&!QUEUE.e
   const list=QUEUE.data||[],body=QUEUE.err&&!QUEUE.data?[el('div',{class:'state error',role:'alert'},'Could not load the queue: '+QUEUE.err)]:list.length?list.map(queueRow):[el('div',{class:'empty'},'Nothing is waiting for a node.')];
   const st=feedStale(QUEUE,'queue',queueLoad);
   return [el('section',{'data-queue-group':''},...teamSec('Waiting for a node',list.length,[...(st?[st]:[]),...body]))]}
-function nodesPoll(){feedFresh(NODES);feedFresh(DEVICES);if(nodesTabShown()&&Date.now()-QUEUE.at>8000)queueLoad();if((USER||nodesTabShown())&&Date.now()-NODES.at>8000)nodesLoad();if((nodesTabShown()||teamUsersShown())&&Date.now()-DEVICES.at>8000)devicesLoad();nodesAccount()}
+function nodesPoll(){feedFresh(NODES);feedFresh(DEVICES);if(nodesTabShown()&&Date.now()-QUEUE.at>8000)queueLoad();if((USER||nodesTabShown())&&Date.now()-NODES.at>8000)nodesLoad();if((USER||nodesTabShown()||teamUsersShown())&&Date.now()-DEVICES.at>8000)devicesLoad();nodesAccount()}
 // nodeState: one word for a node, the first that holds: drained, offline, not
 // accepting server work, busy, not ready (cannot commit), idle.
 function nodeState(n){const word=n.drained?'drained':n.offline?'offline':n.accept_server_work===false?'not accepting':n.state==='busy'?'busy':n.state==='not_ready'?'not ready':'idle';
@@ -2561,7 +2574,17 @@ function nodeLoad(n){return el('span',{class:'tm-fig',title:'Server leases runni
 function nodesAccount(){const box=$('account-nodes');if(!box)return;box.hidden=!USER;if(!USER){box.replaceChildren();return}
   const mine=(NODES.data||[]).filter(n=>n.person===USER).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   box.replaceChildren(el('b',{},'Your nodes'),...(feedIsStale(NODES)?[el('span',{class:'mute','data-feed-stale':'account-nodes',title:NODES.err},'Couldn\u2019t refresh · last updated '+fmtTime(NODES.okAt,'time',true))]:[]),...(NODES.err&&!NODES.data?[el('span',{class:'mute'},'Nodes could not load.')]:mine.length?mine.map(n=>{const s=nodeState(n);
-    return el('a',{href:'#team/nodes','data-node':n.name,title:s.why||s.word,onclick:()=>{$('account').open=false}},el('span',{class:'dot '+s.dot}),' ',n.name,el('span',{class:'tm-why'},s.word+' · '+(n.leases||0)+'/'+(n.capacity||1)))}):[el('span',{class:'mute'},NODES.data?'No nodes yet':'Loading…')]))}
+    return el('a',{href:'#team/nodes','data-node':n.name,title:s.why||s.word,onclick:()=>{$('account').open=false}},el('span',{class:'dot '+s.dot}),' ',n.name,el('span',{class:'tm-why'},s.word+' · '+(n.leases||0)+'/'+(n.capacity||1)))}):[el('span',{class:'mute'},NODES.data?'No nodes yet':'Loading…')]));
+  accountDevices()}
+// accountDevices: Account > Your devices (libraos/core#856): the signed-in user's devices from
+// GET /api/devices (kind, name, enrolled, last contact; never a credential), active first, each
+// active one with Revoke for a person signed in as themself.
+function accountDevices(){const box=$('account-devices');if(!box)return;feedFresh(DEVICES);box.hidden=!USER||DEVICES.missing;if(box.hidden){box.replaceChildren();return}
+  const mine=(DEVICES.data||[]).filter(v=>v.person===USER).sort((a,b)=>(a.state==='revoked')-(b.state==='revoked'));
+  box.replaceChildren(el('b',{},'Your devices'),...(DEVICES.err&&!DEVICES.data?[el('span',{class:'mute'},'Devices could not load.')]:mine.length?mine.map(v=>{const revoked=v.state==='revoked';
+    return el('div',{class:'acct-device','data-account-device':v.id,'data-device-state':v.state||''},el('span',{class:'dot '+(revoked?'stale':'idle'),title:revoked?'revoked':'active'}),' ',v.label||v.id,
+      el('span',{class:'tm-why'},[(v.kind||'unknown kind')+(v.worker?' · worker '+v.worker:''),v.created?'enrolled '+whenText(v.created):'',revoked?'revoked':v.last_seen?'seen '+whenText(v.last_seen):'never seen'].filter(Boolean).join(' · ')),
+      deviceOwnRevoke(v)?deviceRevokeOwnButton(v):null)}):[el('span',{class:'mute'},DEVICES.data?'No devices enrolled. Add one with '+CLI+' join.':'Loading…')]))}
 function termCmd(label,cmd){return el('span',{class:'tm-why tm-cmd'},label+' at the server: ',el('code',{},cmd))}
 function nodeAddress(n){return el('span',{class:'tm-why node-address'},'Host: '+(n.host||'not reported'),ROLE==='owner'&&USER?' · Last IP: '+(n.last_ip||'not recorded'):null)}
 // A matching worker identity and person bind a device beneath its node. Host
@@ -2584,10 +2607,10 @@ function nodeRow(n){const s=nodeState(n),about=[n.kind,(n.tools||[]).join(', '),
 function deviceRow(v){const revoked=v.state==='revoked',seen=v.last_seen?whenText(v.last_seen):'',made=v.created?whenText(v.created):'';
   const about=[(v.kind||'unknown kind')+' device',v.label?v.id:'',v.worker?'worker '+v.worker:''].filter(Boolean).join(' · ');
   return el('div',{class:'tm-row tm-device','data-device':v.id,'data-device-kind':v.kind||'','data-device-state':v.state||''},el('span',{class:'dot '+(revoked?'stale':'idle'),title:revoked?'revoked':'active'}),
-    el('div',{class:'tm-main'},el('b',{},v.label||v.id),nodeAddress(v),el('span',{class:'tm-why'},about),revoked||nodeManage()?null:termCmd('Revoke',CLI+' server devices revoke '+v.id)),
+    el('div',{class:'tm-main'},el('b',{},v.label||v.id),nodeAddress(v),el('span',{class:'tm-why'},about),revoked||nodeManage()||deviceOwnRevoke(v)?null:termCmd('Revoke',CLI+' server devices revoke '+v.id)),
     el('span',{class:'tm-figs'},el('span',{class:'tm-fig'},revoked?'revoked':'active',revoked&&(v.revoked||v.revoked_by)?el('span',{class:'tm-why',title:v.revoked||''},[v.revoked?whenText(v.revoked):'',v.revoked_by?'by '+v.revoked_by:''].filter(Boolean).join(' ')):null),
     el('span',{class:'tm-fig tm-fig-blank'}),el('span',{class:'tm-fig',title:v.created||''},made?'created '+made:'created at an unknown time'),
-    el('span',{class:'tm-fig',title:v.last_seen||''},seen?'seen '+seen:'never seen')),el('span',{class:'tm-act'},!revoked&&nodeManage()?deviceRevokeButton(v):null))}
+    el('span',{class:'tm-fig',title:v.last_seen||''},seen?'seen '+seen:'never seen')),el('span',{class:'tm-act'},!revoked&&nodeManage()?deviceRevokeButton(v):deviceOwnRevoke(v)?deviceRevokeOwnButton(v):null))}
 function nodesBody(){feedFresh(NODES);feedFresh(DEVICES);if(!NODES.at)nodesLoad();if(!DEVICES.at)devicesLoad();if(!QUEUE.at)queueLoad();if(NODES.err&&!NODES.data)return [el('div',{class:'state error',role:'alert'},'Could not load nodes: '+NODES.err)];if(!NODES.data)return [el('div',{class:'state'},'Loading…')];
   const who=x=>x.person===null||x.person===undefined||x.person===''?'':String(x.person),groups=new Map(),add=(p,k,x)=>{if(!groups.has(p))groups.set(p,{nodes:[],devices:[]});groups.get(p)[k].push(x)};
   const devices=DEVICES.data||[];for(const n of NODES.data)add(who(n),'nodes',n);for(const v of devices)add(who(v),'devices',v);
