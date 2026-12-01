@@ -180,6 +180,8 @@ libraos-engine handoff offer --cloud --budget '$10' --goal 'Fix the failing chec
 
 It needs beta access, a cloud key from the Console and the LibraOS GitHub App on the repository. See [Cloud Workers](https://libraos.com/docs/cloud-workers/).
 
+**Reference pages.** When `libraos-engine` help, `doctor` or the dashboard names a `docs/` page, it is in this repository's [docs](docs/) folder: [cloud-workers.md](docs/cloud-workers.md) (Cloud Workers, credits and subscription mode), [task-file.md](docs/task-file.md) (the repository task file, `.agentd/tasks.toml`) and [worker-rules.md](docs/worker-rules.md) (`[dispatch.rules]`, `dispatch.merge_mode` and `dispatch.permission_mode`).
+
 ## Upgrade and Uninstall
 
 **Upgrade:** from v0.1.9, run `libraos-engine upgrade` (`libraos-core upgrade` or `agentd upgrade` on a release from before v0.1.22): it checks the download against `SHA256SUMS`, keeps the previous binary beside it with an `.old` suffix and restarts the services it finds. From an older release, run the installer once, then restart the notifier (`systemctl --user restart agentd-notify.service` on Linux).
