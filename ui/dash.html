@@ -2277,7 +2277,7 @@ function settingsRender(){const d=SETTINGS.data;if(!d)return;const cfg=d.config|
   $('set-diagnostics-body').replaceChildren(owner?el('p',{class:'mute'},'Open this section to run doctor and read service status.'):settingsOwnerCard('Diagnostics','run '+CLI+' doctor'));
   settingsTerminal(cfg);settingsApp();settingsAgentsRest(cfg,m,owner);
   settingsShow(SETTINGS.section);settingsAccess()}
-function settingsInviteResult(r){if(!teamUsersShown()){toast('Invitation created. Resend from Team > Users to get a new link.',true);return}const box=$('set-invite-once');box.replaceChildren();box.hidden=!r.link&&!r.temp_password;
+function settingsInviteResult(r){if(!teamUsersShown()){toast('Invitation created. Resend from Team > Users to get a new link.',true);return}const box=$('set-invite-once');box.replaceChildren();delete box.dataset.onceTab;box.hidden=!r.link&&!r.temp_password;
   // A new person's invitation comes with a one-time password, shown here once beside
   // the link (or the email), never emailed: the link signs them in, then they give it to set their own.
   if(r.temp_password){const pw=el('input',{type:'text',readonly:true,'aria-label':'One-time password for '+r.user,autocomplete:'off',spellcheck:'false'});pw.value=r.temp_password;
@@ -2289,7 +2289,7 @@ function settingsInviteResult(r){if(!teamUsersShown()){toast('Invitation created
 // password or invitation link appears once in the copy box (#set-invite-once, on Team), which is
 // emptied on Dismiss, on leaving Team > Users and on a change of identity.
 const USER_STATES={pending:'Pending',active:'Active',disabled:'Disabled'};
-function settingsTempPassword(user,pw){const box=$('set-invite-once');box.replaceChildren();if(!pw){box.hidden=true;return}if(!teamUsersShown()){box.hidden=true;toast('Done. Reset the password for '+user+' from Team > Users to get a new one.',true);return}
+function settingsTempPassword(user,pw){const box=$('set-invite-once');box.replaceChildren();delete box.dataset.onceTab;if(!pw){box.hidden=true;return}if(!teamUsersShown()){box.hidden=true;toast('Done. Reset the password for '+user+' from Team > Users to get a new one.',true);return}
   const input=el('input',{type:'text',readonly:true,'aria-label':'Temporary password for '+user,autocomplete:'off',spellcheck:'false'});input.value=pw;
   box.append(el('h3',{},'Copy the temporary password for '+user),el('p',{class:'mute'},'Shown once. '+user+' signs in with it and must choose a new password.'),input,el('button',{type:'button',onclick:()=>chatCopy(input.value)},'Copy password'),el('button',{type:'button',onclick:()=>{box.replaceChildren();box.hidden=true}},'Dismiss'));box.hidden=false;input.select()}
 function settingsUserCreate(){let result,invite=false;return sheet({title:'Create user',description:'Show a temporary password to pass on yourself, or email an invitation link. Either way they sign in once and choose their own password.',action:'Create user',
@@ -2460,7 +2460,9 @@ function capacityTiles(c){if(!c||!c.workers||!c.checks)return [];const w=c.worke
    node_undrain, device_revoke; owner only, audited, refused by libraos-core app); anyone
    else sees each row's terminal command instead. Waiting for a node: GET /api/queue,
    each remote handoff no node has leased with the lease path's reason. Enrolling stays
-   at a person's terminal: the page shows the command. */
+   at a person's terminal: the page shows the command. The owner's Invite a node
+   (libraos/core#852, /api/settings node_invite) creates a new person's join link, shown
+   once with the node's join command; it issues no ticket. */
 const NODES={data:null,err:'',at:0,req:0,serverVersion:null,copies:[],okAt:0,user:null};
 const DEVICES={data:null,err:'',scope:'',missing:false,at:0,req:0,okAt:0,user:null};
 const QUEUE={data:null,err:'',missing:false,at:0,req:0,okAt:0,user:null};
@@ -2502,6 +2504,20 @@ function deviceRevokeButton(v){const name=v.label||v.id;
   return el('button',{type:'button','data-write':true,'data-device-action':'revoke',onclick:()=>nodeAct({title:'Revoke '+name+'?',
       description:'Device '+v.id+(v.person?' of '+v.person:'')+(v.worker?' (worker '+v.worker+')':'')+' is refused from its next request and its open connections close. It cannot be undone: the device enrolls again with a new ticket. The same as '+CLI+' server devices revoke '+v.id+'; recorded in the audit log.',
       action:'Revoke'},'device:'+v.id,{action:'device_revoke',device:v.id},name+' revoked')},'Revoke')}
+// nodeInviteButton (libraos/core#852): the owner invites a new person to bring a node, through
+// /api/settings node_invite (owner only, audited, refused by agentd app). The answer's join
+// link and one-time password show once in the Team page's copy box with the command the
+// person runs on the node; no ticket is made here, the person's terminal gets it at join.
+function nodeInviteButton(){return el('button',{type:'button','data-write':true,'data-node-invite':'',onclick:nodeInviteSheet},'Invite a node')}
+function nodeInviteSheet(){let result;return sheet({title:'Invite a node',description:'A new person, and a link for them to join with their node. The link and a one-time password are shown once to you, never emailed; the link lasts 24 hours and works once. Recorded in the audit log.',action:'Create invitation',
+  fields:[{name:'name',label:'Person',required:true},{name:'worker',label:'Node name',required:true,hint:'Enrolled as person-name, such as carol-gpu1'},{name:'role',label:'Role',value:'dev',options:[{value:'dev',label:'Developer'},{value:'owner',label:'Owner'}],required:true},{name:'email',label:'Email',type:'email',hint:'For their notifications; the link is not emailed'}],
+  onSubmit:async v=>{result=await settingsAPI({action:'node_invite',name:v.name,worker:v.worker,role:v.role,...(v.email?{email:v.email}:{})});NODES.at=0}}).then(v=>{if(v&&result)nodeInviteResult(result)})}
+function nodeInviteResult(r){const box=$('set-invite-once');box.replaceChildren();if(!nodesTabShown()||!r.link){box.hidden=true;toast('Invitation created. Resend it from Team > Users to see a new link.',true);return}box.dataset.onceTab='nodes';
+  const field=(label,value)=>{const i=el('input',{type:'text',readonly:true,'aria-label':label,autocomplete:'off',spellcheck:'false'});i.value=value;return i};
+  const cmd=CLI+' join '+r.link+' --worker '+r.worker,link=field('Join link for '+r.user,r.link),pw=r.temp_password?field('One-time password for '+r.user,r.temp_password):null,run=field('Command for the node',cmd);
+  box.append(el('h3',{},'Copy the invitation for '+r.user+' now'),el('p',{class:'mute'},'Shown once. Pass on the link and password yourself. '+r.user+' opens the link in a browser, gives the password and chooses their own, then runs the command on the node to enrol it as '+r.worker+'.'),
+    link,el('button',{type:'button',onclick:()=>chatCopy(r.link)},'Copy link'),...(pw?[pw,el('button',{type:'button',onclick:()=>chatCopy(pw.value)},'Copy password')]:[]),
+    el('div',{'data-node-invite-command':''},run),el('button',{type:'button',onclick:()=>chatCopy(cmd)},'Copy command'),el('button',{type:'button',onclick:()=>{box.replaceChildren();box.hidden=true}},'Dismiss'));box.hidden=false;link.select()}
 function queueRow(q){return el('div',{class:'tm-row','data-queue':q.id},el('span',{class:'dot stale',title:'waiting for a node'}),
     el('div',{class:'tm-main'},el('b',{},q.goal||q.id),el('span',{class:'tm-why'},[q.id,q.project,q.worker,q.stage].filter(Boolean).join(' · ')),
       el('span',{class:'tm-why','data-queue-reason':''},q.queue_reason||'awaiting eligible worker poll')),
@@ -2557,6 +2573,7 @@ function nodesBody(){feedFresh(NODES);feedFresh(DEVICES);if(!NODES.at)nodesLoad(
   const byName=(a,b)=>String(a.name).localeCompare(String(b.name)),active=(a,b)=>(a.state==='revoked')-(b.state==='revoked');
   const sec=(key,label,g)=>el('section',{'data-node-group':key},...teamSec(label,nodeDeviceCount(g.nodes,g.devices),nodeDeviceCards(g.nodes,g.devices)));
   const out=[el('p',{class:'mute tm-intro'},'Machines and enrolled devices, grouped by person. A worker node and its enrolled device share one card; Server is dedicated workers an owner enrolled. '+(nodeManage()?'As an owner you drain a node and revoke a device here; each is recorded in the audit log.':'Draining and revoking are an owner\'s: each row shows the command for the server\'s terminal.')+(NODES.serverVersion?' This server runs '+NODES.serverVersion+'.':'')),
+    nodeManage()?el('div',{class:'tm-acts','data-node-invite-acts':''},nodeInviteButton(),el('span',{class:'mute'},' A new person gets a join link and one-time password, shown once; they enrol their node at its own terminal. A dedicated worker: ',el('code',{},CLI+' server enroll --worker NAME'),' on the server.')):null,
     el('p',{class:'mute tm-intro','data-enroll-note':''},'Add a node at a person\'s own terminal, not here: ',el('code',{},CLI+' server enroll --worker NAME'),' on the server, then ',el('code',{},CLI+' worker --server URL --ticket'),' on the node; a person joins with ',el('code',{},CLI+' join LINK'),'.'),...queueSection()];
   for(const c of NODES.copies||[])out.push(el('p',{class:'state error tm-intro',role:'alert','data-mirror-copy':String(c.person)+'/'+String(c.node)},String(c.warning||'')));
   const ns=feedStale(NODES,'nodes',()=>{nodesLoad();devicesLoad()});if(ns)out.push(ns);
@@ -2651,7 +2668,7 @@ async function teamLoadDetail(){const t=teamTarget();if(!t)return;const req=++TE
 function teamMoved(r){const g=r&&r.item==='team'&&r.rest&&r.rest[0];if(g==='working'||g==='members'){location.replace(g==='working'?'#issues?view=agents':'#team/users');return}const t=teamTarget(r),key=t?t.key:'';if(key!==TEAM.detailKey){TEAM.detailKey=key;TEAM.detail=null;TEAM.periodLoading=false;TEAM.detailErr='';teamFormClose(false);TEAM.detailReq++;const m=document.querySelector('main');if(m)m.scrollTop=0}
   if(t){$('page-title').append(el('span',{},' / '+t.name));if(!APP.on&&!AP.on)document.title=t.name+' · '+SERVER_NAME}
   if(!t&&teamTab(r)==='permissions'&&!APP.on&&lastDash&&lastDash.mode!=='app'){PERM.drawn='';permLoad()}
-  if(teamUsersShown()){if(!SETTINGS.loading)settingsLoad();if(Date.now()-DEVICES.at>8000)devicesLoad()}else teamOnceClear();
+  if(teamUsersShown()){teamOnceClear('users');if(!SETTINGS.loading)settingsLoad();if(Date.now()-DEVICES.at>8000)devicesLoad()}else teamOnceClear(nodesTabShown()?'nodes':'');
   teamLoadLists();if(t)teamLoadDetail();if(lastDash)teamLoadActivity(lastDash);teamDraw()}
 // keep: redraw a box without losing the keyboard focus inside it.
 function teamKeep(box,kids){const a=document.activeElement,k=box.contains(a)&&a.dataset?a.dataset.tk:'',start=a&&a.selectionStart,end=a&&a.selectionEnd;box.replaceChildren(...kids);if(k){const n=box.querySelector('[data-tk="'+CSS.escape(k)+'"]');if(n){n.focus();if(Number.isInteger(start)&&n.setSelectionRange)try{n.setSelectionRange(start,end)}catch(e){}}}}
@@ -2756,7 +2773,7 @@ function teamUserLine(d,name){const run=(d.handoff_list||[]).filter(h=>h.worker_
 // (everyone's for an owner, your own otherwise: region:nodes). Last active is the newest of a
 // live session (active now), the last sign-in and a device's last contact. Read again on entering
 // the tab and after each change; nothing secret is kept: a temporary password is only in the copy box.
-function teamOnceClear(){const box=$('set-invite-once');if(box&&(box.children.length||!box.hidden)){box.replaceChildren();box.hidden=true}}
+function teamOnceClear(keep){const box=$('set-invite-once');if(box&&keep&&(box.dataset.onceTab||'users')===keep)return;if(box&&(box.children.length||!box.hidden)){box.replaceChildren();box.hidden=true;delete box.dataset.onceTab}}
 function teamUserDevices(name){feedFresh(DEVICES);if(DEVICES.missing)return {text:'not listed',title:'This server does not list devices (an older '+PRODUCT+')',list:[]};
   if(!DEVICES.data)return {text:DEVICES.err?'could not load':'—',title:DEVICES.err||'Not read yet',list:[]};
   if(DEVICES.scope==='own'&&name!==USER)return {text:'—',title:'An owner sees everyone’s devices; you see your own',list:[]};

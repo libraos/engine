@@ -14,6 +14,9 @@
 // node_drain, node_undrain or device_revoke to /api/action; anyone else sees the
 // terminal commands and no button. Waiting for a node lists GET /api/queue's handoffs
 // with their reasons. Enrolling stays a command.
+// Node invitation (libraos/core#852): the owner's Invite a node posts node_invite to
+// /api/settings behind a sheet; the join link, one-time password and the node's join
+// command show once in the copy box, which leaving the tab empties; anyone else has no button.
 // DASH_UI_DOM_MODULE=/path/to/jsdom DASH_UI_PHONE=0|1 DASH_UI_THEME=light|dark node testdata/dash_nodes.cjs dash.html
 const fs=require('fs'),assert=require('assert');
 const {JSDOM,VirtualConsole}=require(process.env.DASH_UI_DOM_MODULE||'jsdom');
@@ -22,7 +25,7 @@ const card=(name,person,extra)=>({name,person,kind:'worker',host:name+'.lan',pro
 let nodes=[card('zed-box',null,{leases:1}),card('alice-laptop','alice',{kind:'cli',state:'busy',why:'session s1 active '+evil,capacity:1}),card('alice-desk','alice',{accept_server_work:false,kind:'desktop'}),card('bob-host','bob',{offline:true,seen_ago:'3h'}),card('c2-03',null,{drained:true})];
 const ago=ms=>new Date(Date.now()-ms).toISOString();
 let devices=null,devicesStatus=404,serverVersion='v0.1.14',copies=[];
-let queue=[{id:'hof-q1',goal:'GPU task '+evil,project:'acme/alpha',worker:null,stage:null,created:now,waiting:'4m',queue_reason:'no worker has label gpu=a100 for project acme/alpha'}];const posts=[];
+const settingsPosts=[];let queue=[{id:'hof-q1',goal:'GPU task '+evil,project:'acme/alpha',worker:null,stage:null,created:now,waiting:'4m',queue_reason:'no worker has label gpu=a100 for project acme/alpha'}];const posts=[];
 let dash={user:'alice',role:'owner',now,team:true,handoff_list:[],done:[],sessions:[],left:[],unlinked:[],waiting:[],claims:[],messages:[],inbox:[],checkouts:[]};
 const requests=[],errors=[];
 const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
@@ -37,6 +40,8 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   if(u.pathname==='/api/nodes')return json({nodes,server_version:serverVersion,mirror_hosts:[],mirror_copies:copies});
   if(u.pathname==='/api/queue')return json({queue});
   if(u.pathname==='/api/action'){const b=JSON.parse(opts.body);posts.push(b);return json({ok:true})}
+  if(u.pathname==='/api/settings'&&opts.method==='POST'){const b=JSON.parse(opts.body);settingsPosts.push(b);return json({id:'inv-1',user:b.name,worker:b.name+'-'+b.worker,link:'http://vpn.test/login?code=abc',temp_password:'tmp-'+evil,expires:now,sent:false})}
+  if(u.pathname==='/api/settings')return json({config:{},members:[],invites:[]});
   if(u.pathname==='/api/devices')return devicesStatus===200?json(devices):json({error:'no'},devicesStatus);
   if(u.pathname==='/api/team')return json({roles:[],members:[{name:'alice',role:'owner'},{name:'bob',role:'dev'}],problems:[],handoff_roles:{}});
   if(u.pathname==='/api/repositories')return json({repositories:[]});
@@ -72,6 +77,19 @@ const mineNames=()=>[...mine().querySelectorAll('[data-node]')].map(n=>n.dataset
  const q=view().querySelector('[data-queue="hof-q1"]');assert(q,'no queue row');assert(q.querySelector('[data-queue-reason]').textContent.includes('label gpu=a100'));
  assert(q.textContent.includes(evil)&&!q.querySelector('img'),'a goal became markup');
  assert(view().querySelector('[data-enroll-note] code').textContent.includes('libraos-engine server enroll'),'enrolling shows no command');
+ // Invite a node: a sheet, then node_invite to /api/settings; the answer shows once with the join command.
+ const invBtn=()=>view().querySelector('button[data-node-invite]');assert(invBtn(),'an owner has no Invite a node');
+ invBtn().click();await settle();const sheetEl=doc.querySelector('dialog.sheet');assert(sheetEl,'Invite a node has no confirmation');
+ const fieldsOf=[...sheetEl.querySelectorAll('input,select')];fieldsOf[0].value='carol';fieldsOf[1].value='gpu1';
+ [...sheetEl.querySelectorAll('button')].find(b=>b.textContent==='Create invitation').click();await settle();
+ assert.deepEqual(settingsPosts.pop(),{action:'node_invite',name:'carol',worker:'gpu1',role:'dev'});assert.equal(posts.length,0,'the invitation went to /api/action');
+ const once=doc.querySelector('#set-invite-once');assert(!once.hidden,'the invitation is not shown');
+ const vals=[...once.querySelectorAll('input')].map(i=>i.value);
+ assert(vals.includes('http://vpn.test/login?code=abc')&&vals.includes('tmp-'+evil),'link or password missing: '+vals);
+ assert.equal(once.querySelector('[data-node-invite-command] input').value,'libraos-engine join http://vpn.test/login?code=abc --worker carol-gpu1');
+ assert(!once.querySelector('img'),'the password became markup');
+ w.eval('refresh()');await settle();assert(!once.hidden,'a refresh emptied the invitation');
+ await go('#team/users');assert(once.hidden&&!once.children.length,'leaving Nodes kept the invitation');await go('#team/nodes');
  // Drain: a confirmation naming the running lease, then the post; Cancel posts nothing.
  const dialog=()=>doc.querySelector('dialog.sheet'),foot=label=>[...dialog().querySelectorAll('button')].find(b=>b.textContent===label);
  nodeBtn('zed-box').click();await settle();assert(dialog(),'Drain has no confirmation');assert(dialog().textContent.includes('1 running lease finishes'),'the sheet does not name the lease: '+dialog().textContent);
@@ -127,7 +145,7 @@ const mineNames=()=>[...mine().querySelectorAll('[data-node]')].map(n=>n.dataset
  // Not an owner: the commands show, no button.
  assert(row('alice-laptop').querySelector('code').textContent==='libraos-engine server workers drain alice-laptop');assert(row('c2-03').querySelector('code').textContent==='libraos-engine server workers undrain c2-03');
  assert(dev('dev-c1').querySelector('code').textContent==='libraos-engine server devices revoke dev-c1');
- assert(!view().querySelector('button[data-node-action],button[data-device-action]'),'a developer has a node action');
+ assert(!view().querySelector('button[data-node-action],button[data-device-action],button[data-node-invite]'),'a developer has a node action');
  // A device mirroring another's handoffs (a copied ledger) is named in a warning, as text.
  assert(!view().querySelector('[data-mirror-copy]'),'a mirror warning with no copies');
  copies=[{person:'ann',node:'c2-03',other_person:'ann',other_node:'sealing13',ids:1019,warning:'ann/c2-03 mirrors 1019 handoffs another device already sends (ann/sealing13); is its ledger a copy? '+evil}];
