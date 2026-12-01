@@ -81,7 +81,7 @@ const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textCon
  // Templates first, then Settings now, Improve and Signals beside them; Latest runs full width under both (#907 review: its six columns squeezed into the side column).
  const cols=body().querySelector('.trig-cols');assert(cols,'no columns');assert.equal(cols.children[0].dataset.trig,'templates','templates are not first');
  assert.deepEqual([...cols.children[1].children].map(n=>n.dataset.trig),['settings','improve','signals']);
- assert.deepEqual([...body().children].map(n=>n.dataset.trig||n.className),['state','trig-cols','offers'],'Latest runs is not under the columns');assert(!cols.querySelector('[data-trig=offers]'),'Latest runs is still in a column');
+ assert.deepEqual([...body().children].map(n=>n.dataset.trig||n.className),['state','trig-cols','offers','schedules'],'Latest runs is not under the columns, with Schedules under it');assert(!cols.querySelector('[data-trig=offers]'),'Latest runs is still in a column');
  assert.equal(p['Repositories'],'o/r, o/other');assert.equal(p['Authors'],'Not configured');assert.equal(p['Issue label'],'Not set: issues start nothing');
  assert.equal(p['Budget'],'30m');assert.equal(p['Most a day'],'4');assert.equal(p['Checkouts'],'o/r: /w/r');assert.equal(p['Not in [sync] repos'],'o/other');
  const rows=[...body().querySelectorAll('[data-trig=offers] tbody tr')];assert.equal(rows.length,2,'want two offers');
