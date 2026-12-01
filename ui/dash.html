@@ -1529,6 +1529,10 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   </div></details>
 </header>
 <div id="dasherror" class="state error" role="alert" hidden></div>
+<!-- region:my-analytics -->
+<!-- My analytics: a person's own tasks, outcomes, spend and tokens over 7, 30 or 90 days from GET /api/analytics; an owner or analytics viewer may name another person. An analytics viewer (role analytics) reads Insights only, so the page shows this view to them instead of the rest -->
+<section class="my-analytics" id="my-analytics" aria-labelledby="ma-title" hidden><div class="ib-head"><h2 id="ma-title">My analytics</h2><p class="ib-note" id="ma-note">Your tasks, outcomes, spend and tokens.</p></div><div class="ix-bar"><select id="ma-range" aria-label="Analytics period"><option value="7d" selected>Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select><input id="ma-person" type="text" placeholder="Person (yours if empty)" aria-label="Whose analytics" hidden><button type="button" id="ma-close">Close</button></div><div id="ma-body" role="status"></div></section>
+<!-- end:my-analytics -->
 <div id="dashrestart" class="state" role="status" hidden></div>
 <div id="appwatchdog" class="state" role="status" hidden></div>
 <div class="access-note" id="access-note" role="status" hidden></div>
@@ -1629,7 +1633,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
 </div>
 <div id="page-success" class="page" hidden>
   <nav class="ins-tabs" id="ins-tabs" aria-label="Insights views"><a href="#insights/success" data-tab="success">Outcomes</a><a href="#insights/usage" data-tab="usage">Usage &amp; cost</a><a href="#insights/history" data-tab="history">History</a></nav>
-  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div><div class="ins-scope ix-repo" id="ix-repo-box" data-repo-box><label for="ix-repo">Repository</label><input id="ix-repo" type="search" list="ix-repos" placeholder="all repositories" autocomplete="off" spellcheck="false" title="owner/name, or part of it"><datalist id="ix-repos"></datalist><span class="mute">Narrows the headline and PR metrics.</span></div><p class="mute ix-coverage" id="ix-coverage" role="status"></p></div>
+  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div><div class="ins-scope ix-repo" id="ix-repo-box" data-repo-box><label for="ix-repo">Repository</label><input id="ix-repo" type="search" list="ix-repos" placeholder="all repositories" autocomplete="off" spellcheck="false" title="owner/name, or part of it"><datalist id="ix-repos"></datalist><span class="mute">Narrows the headline and PR metrics.</span></div><p class="mute ix-coverage" id="ix-coverage" role="status"></p><button type="button" id="ix-mine" onclick="maOpen()">My analytics</button></div>
   <section class="ins-headline" id="ins-headline" aria-label="Headline" data-headline></section>
   <div id="ix-success" class="ix-body"><div class="state">Loading…</div></div>
   <section class="ins-overview" id="ins-overview" aria-label="Outcomes of dispatched tasks">
@@ -8075,6 +8079,28 @@ document.addEventListener('keydown',e=>{if(!APP.on||e.defaultPrevented||e.isComp
   else if(sh&&!alt&&(k==='e'||k==='g'))run(()=>appKeysPanel(k==='e'?'files':'changes'))},true);
 document.querySelector('#app-shell [data-app-action="new-task"]').setAttribute('aria-keyshortcuts','N '+(APP_MAC?'Meta':'Control')+'+N');
 // end:app-keys
+// region:my-analytics
+// My analytics: GET /api/analytics for the signed-in person, or for the
+// person named when the answer says they may read others (an owner or an
+// analytics viewer). An analytics viewer gets this view in place of the page.
+const MA={only:false,req:0};
+function maOpen(){$('my-analytics').hidden=false;maLoad()}
+function maAnalyticsOnly(){if(MA.only)return;MA.only=true;for(const n of document.querySelectorAll('body > main, #main, #rail, #side'))n.hidden=true;$('ma-close').hidden=true;$('ma-note').textContent='Your role reads Insights only: your own analytics, or another person\'s by name.';maOpen()}
+async function maLoad(){const req=++MA.req,body=$('ma-body'),who=($('ma-person').value||'').trim();body.textContent='Loading…';
+  const q=new URLSearchParams({since:$('ma-range').value});if(who)q.set('person',who);
+  try{const r=await fetch(withTz('/api/analytics?'+q),{cache:'no-store',headers:auth()});const t=await r.text();if(req!==MA.req)return;
+    if(!r.ok){body.textContent=r.status===401?'Sign in as yourself to see your analytics.':(t.trim()||'HTTP '+r.status);return}
+    const d=JSON.parse(t),tot=d.total||{},u=tot.usage||{},c=tot.cost||{},sx=tot.success||{};$('ma-person').hidden=!d.may_read_others;
+    const tile=(label,v)=>el('div',{class:'tile'},el('div',{class:'mute'},label),el('strong',{},String(v==null?'—':v)));
+    const pct=x=>x&&typeof x==='object'?(x.pct==null?'—':x.pct+'%'):(x==null?'—':String(x));
+    const tokens=Number(u.input_tokens||0)+Number(u.output_tokens||0)+Number(u.cache_read_tokens||0)+Number(u.cache_write_tokens||0);
+    const rows=(d.tasks||[]).map(h=>el('tr',{},el('td',{},el('a',{href:'#task/'+h.id},h.id)),el('td',{},h.state||''),el('td',{},h.project||''),el('td',{},h.goal||'')));
+    body.replaceChildren(el('p',{class:'mute'},(d.self?'Your':d.person+'\'s')+' work, '+({'7d':'last 7 days','30d':'last 30 days','90d':'last 90 days'}[d.period]||d.period)),
+      el('div',{class:'tiles'},tile('Tasks',d.handoffs),tile('Delivered',pct(sx.delivered)),tile('Spend',c.usd==null?null:(c.lower_bound?'≥ ':'')+'$'+c.usd),tile('Tokens',tokens.toLocaleString()),tile('Worker minutes',u.worker_minutes)),
+      rows.length?el('table',{},el('thead',{},el('tr',{},el('th',{},'Task'),el('th',{},'State'),el('th',{},'Project'),el('th',{},'Goal'))),el('tbody',{},...rows)):el('p',{class:'empty'},'No tasks in this period.'))}
+  catch(e){if(req===MA.req)body.textContent='Could not read analytics: '+e.message}}
+if(typeof document!=='undefined'&&$('ma-range')){$('ma-range').addEventListener('change',maLoad);$('ma-person').addEventListener('change',maLoad);$('ma-close').addEventListener('click',()=>{$('my-analytics').hidden=true})}
+// end:my-analytics
 // region:refresh
 function render(d){USER=d.user||'';ROLE=d.role||'';ON_TEAM=!!d.team;if(appShell(d)){lockState();appNotifyCheck(d);appNewTaskGate();return}stats(d);for(const p of Object.values(PAGES))if(p.render)p.render(d);agentsDraw(d);lockState();notifyCheck(d)}
 let dashRequest=0;
@@ -8082,7 +8108,7 @@ async function refresh(){
   const request=++dashRequest;
   try{const r=await fetch(withTz('/api/dash'),{cache:'no-store',headers:auth()});
     if(r.status===401){const wasCookie=COOKIE;dropToken();if(request!==dashRequest||wasCookie&&!TOKEN)return;if(!TOKEN&&!/[?&]unlock\b/.test(location.search)){if(location.pathname==='/panel')location.replace('/login?next=/panel');else location.replace('/login');return}lockState();$('now').textContent='locked';$('dasherror').replaceChildren('This server is public, so reading it needs a sign-in. ',el('a',{href:'/login'},'Sign in with your personal key'),', open a login link from `'+CLI+' dash link --user NAME --base URL`, or paste the token from `'+CLI+' dash token` above.');$('dasherror').hidden=false;return}
-    if(r.status===403){const d=await r.json().catch(()=>({}));if(d&&d.error==='password_change_required'){if(request===dashRequest){CONNECTED=true;$('dasherror').hidden=true;pwChangeShow(d)}return}}
+    if(r.status===403){const d=await r.json().catch(()=>({}));if(d&&d.error==='password_change_required'){if(request===dashRequest){CONNECTED=true;$('dasherror').hidden=true;pwChangeShow(d)}return}if(d&&d.error==='analytics_only'){if(request===dashRequest){CONNECTED=true;$('dasherror').hidden=true;maAnalyticsOnly()}return}}
     if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(request!==dashRequest)return;if(d.must_change_password)pwChangeShow();
     lastDash=d;CONNECTED=true;lastGoodAt=new Date();$('dasherror').hidden=true;$('dashrestart').textContent=d.config_restart||'';$('dashrestart').hidden=!d.config_restart;appWatchdog(d);$('now').textContent=fmtTime(d.now,'time',true);$('now').title=(utcTitle(d.now)?utcTitle(d.now)+' · ':'')+'refreshes every 10 s';render(d)}
   catch(e){if(request!==dashRequest)return;CONNECTED=false;lockState();$('now').textContent='Not connected';$('dasherror').replaceChildren(el('span',{},'Not connected. '+(lastGoodAt?'Showing data from '+fmtTime(lastGoodAt,'time',true)+'. ':'No data loaded yet. ')+'Retrying every 10 seconds.'),el('button',{onclick:refresh},'Retry'));$('dasherror').hidden=false}}
