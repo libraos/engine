@@ -868,7 +868,15 @@ input[type=checkbox]{appearance:none;width:30px;height:18px;min-width:30px;borde
 .trig-host[data-state=on] .trig-host-state{color:var(--green,var(--fg));border-color:currentColor}.trig-host[data-state=cannot_fire] .trig-host-state{color:var(--red);border-color:currentColor}
 .trig-host[data-state=stale] .trig-host-state,.trig-host[data-state=not_reported] .trig-host-state{color:var(--mute);border-style:dashed}
 .trig-host>div:not(.trig-host-head){font-size:var(--fs-s)}.trig-host dl{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:4px 12px;margin:0;font-size:var(--fs-s)}.trig-host dt{color:var(--mute)}.trig-host dd{margin:0;overflow-wrap:anywhere}.trig-hosts-note{margin:0}
-@media(max-width:860px){.trig-cols{grid-template-columns:minmax(0,1fr)}.trig-state{grid-template-columns:auto minmax(0,1fr)}.trig-state>button{grid-column:1/-1;justify-self:start}.trig-host dl{grid-template-columns:minmax(0,1fr)}.trig-host dd{margin-bottom:4px}}
+@media(max-width:860px){.trig-cols{grid-template-columns:minmax(0,1fr)}.trig-state{grid-template-columns:auto minmax(0,1fr)}.trig-state>.trig-actions{grid-column:1/-1;justify-self:start}.trig-host dl{grid-template-columns:minmax(0,1fr)}.trig-host dd{margin-bottom:4px}}
+/* Run health (libraos/core#863): the newest runs as marks, oldest first, each a mark and a word (never colour alone); schedules' cards under the runs */
+.trig-health{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}.trig-health-bar{display:flex;flex-wrap:wrap;gap:3px;list-style:none;margin:0;padding:0}
+.trig-health-run{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:3px;border:1px solid var(--line);font-size:11px;line-height:1;color:var(--mute);background:var(--sunk)}
+.trig-health-run[data-health=done]{color:var(--green,var(--fg));border-color:currentColor}.trig-health-run[data-health=failed]{color:var(--red);border-color:currentColor}.trig-health-run[data-health=skipped]{border-style:dashed}
+.trig-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.trig-sched-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.trig-sched-head h4{margin:0;overflow-wrap:anywhere}.trig-runs>.trig-sched+.trig-sched{margin-top:4px}
+.trig-state>.trig-actions{flex-wrap:nowrap}
+@media(max-width:860px){.trig-sched-head{grid-template-columns:auto minmax(0,1fr)}.trig-sched-head>.trig-actions{grid-column:1/-1}}
 /* end:css-triggers */
 /* region:css-connect: agentd connect from Settings > Agents, owners only (#466) */
 .set-connect-out{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--sunk);min-width:0}.set-connect-out h4{margin:0}
@@ -6402,6 +6410,64 @@ function trigState(name,on,problem,later,enable,verb){
   if(on)return problem?el('span',{class:'trig-problem','data-trig':'problem'},'On, but cannot '+verb+': '+problem):el('span',{class:'trig-ok','data-trig':'problem'},'On and able to '+verb);
   return el('span',{'data-trig':'problem'},'Off. Turned on from a terminal: ',el('code',{},enable),'.',later?[' Would still not '+verb+': ',el('span',{class:'trig-problem','data-trig':'later'},later)]:'')}
 function trigTask(id){return id?el('a',{href:'#issues/'+encodeURIComponent(id)},id):''}
+// region:trigger-runs: run health, cost, Pause and schedules on the team Triggers page (libraos/core#863),
+// to the level of the app's page (region:app-triggers) through the same routes and rules: POST /api/settings
+// trigger_pause (writes enabled = false and nothing else) and schedule_enable, schedule_disable and
+// schedule_run, each an owner's, refused to anyone else by the server and audited there (settings_history and
+// the audit log). Nothing here turns [triggers] on: that stays a terminal step. GET /api/triggers lists the
+// newest 20 runs of the triggers and of each schedule, and tasks: per task a run started, its state and cost.
+// trigRunTask: what the server says of the task a run started, or null.
+function trigRunTask(d,id){const t=id&&d&&d.tasks&&typeof d.tasks==='object'&&Object.hasOwn(d.tasks,id)?d.tasks[id]:null;return t&&typeof t==='object'?t:null}
+// trigHasTasks: whether the server sends tasks (an older one does not): the Cost column is left out without it.
+function trigHasTasks(d){return !!(d&&d.tasks&&typeof d.tasks==='object')}
+// TRIG_HEALTH: a run's outcome as a mark and a word, so the chart never says it by colour alone.
+const TRIG_HEALTH={done:['✓','Done'],open:['•','In progress'],stopped:['■','Cancelled'],skipped:['–','Skipped'],failed:['✕','Failed']};
+// trigTaskOutcome: a started task's outcome from its state; a task the server no longer has reads as in progress.
+function trigTaskOutcome(t){if(!t)return 'open';if(t.state==='done')return 'done';if(t.state==='cancelled'||t.state==='declined')return 'stopped';
+  if(t.worker_state==='failed'||t.worker_state==='dispatch_failed')return 'failed';return 'open'}
+// trigOfferOutcome: a trigger run (an offer): an error failed it, a skip started nothing, else its task's outcome.
+function trigOfferOutcome(d,o){if(o.error)return 'failed';if(o.skipped)return 'skipped';const id=o.handoff||o.fix_handoff;return id?trigTaskOutcome(trigRunTask(d,id)):'open'}
+// trigSchedOutcome: a schedule run: skipped_* is a skip, named by its status; else its task's outcome.
+function trigSchedOutcome(d,r){if(/^skipped_/.test(String(r.status||'')))return 'skipped';return r.handoff?trigTaskOutcome(trigRunTask(d,r.handoff)):'open'}
+// trigCost: a run's cost from its task (every attempt): ≥ when some attempt's dollars are missing; a schedule
+// run's own fixed figure (usd, once its task finished) when the server has no task row.
+function trigCost(t,usd){const v=t&&t.usd!=null?Number(t.usd):usd!=null?Number(usd):null;if(v===null||!Number.isFinite(v))return t?'Not measured':'';return (t&&t.usd_floor?'≥ ':'')+'$'+v.toFixed(2)}
+// trigHealth: the run-health chart: the newest runs as marks, oldest first, and a line counting each outcome.
+function trigHealth(outcomes,kind){if(!outcomes.length)return null;const n={};for(const o of outcomes)n[o]=(n[o]||0)+1;
+  const summary=Object.keys(TRIG_HEALTH).filter(k=>n[k]).map(k=>n[k]+' '+TRIG_HEALTH[k][1].toLowerCase()).join(', ');
+  return el('div',{class:'trig-health','data-trig':'health','data-kind':kind},
+    el('ol',{class:'trig-health-bar','aria-label':'Last '+outcomes.length+' run'+(outcomes.length===1?'':'s')+', oldest first'},outcomes.slice().reverse().map(o=>el('li',{class:'trig-health-run','data-health':o,title:TRIG_HEALTH[o][1]},el('span',{'aria-hidden':'true'},TRIG_HEALTH[o][0]),el('span',{class:'trig-sr'},TRIG_HEALTH[o][1])))),
+    el('span',{class:'trig-small','data-trig':'health-summary'},'Last '+outcomes.length+': '+summary+'.'))}
+// trigPause: Pause triggers, the app's sheet and route (trigger_pause); turning them on again is the terminal's.
+function trigPause(){const onCmd=CLI+' config set triggers.enabled true';
+  return sheet({title:'Pause triggers?',description:'Writes enabled = false under [triggers] in config.toml. Red PRs and labelled issues start nothing until someone turns them on again from a terminal: '+onCmd+'.',action:'Pause',caution:true,pending:'Pausing…',
+    content:taskCliNote(CLI+' config set triggers.enabled false'),
+    onSubmit:async()=>{const r=await settingsAPI({action:'trigger_pause'});toast(r.changed?'Triggers paused.':'Triggers were already off.',true);trigLoad()}})}
+// trigScheduleAct: one schedule write, with its toast; the page reloads either way.
+async function trigScheduleAct(action,dir,name,ok){try{const r=await settingsAPI({action,dir,name});toast(ok(r||{}),true)}catch(e){toast(e)}trigLoad()}
+// trigSchedule: one schedule's card: when it runs, its state and problem, Run now and Pause (Enable while off),
+// its CLI twin, the run-health chart and its newest runs with each skip reason named and each task linked.
+function trigSchedule(d,s){const def=s.definition&&typeof s.definition==='object'?s.definition:{},on=s.enabled===true,runs=Array.isArray(s.runs)?s.runs:[],name=String(s.name||''),dir=String(s.dir||'');
+  const btn=(label,action,ok,cls)=>el('button',{type:'button',class:cls||null,'data-write':'','data-sched-action':action,onclick:()=>trigScheduleAct(action,dir,name,ok)},label);
+  const outcomes=runs.map(r=>trigSchedOutcome(d,r));
+  return el('div',{class:'trig-card trig-sched','data-schedule':name},
+    el('div',{class:'trig-sched-head'},el('i',{class:'trig-dot'+(on?s.problem?' bad':' on':''),'aria-hidden':'true'}),
+      el('div',{},el('h4',{},name),el('div',{class:'trig-small'},[def.cron?def.cron+' ('+(def.timezone||'UTC')+')':'',dir].filter(Boolean).join(' · '))),
+      el('div',{class:'trig-actions'},on?[btn('Run now','schedule_run',()=>'Due now: the next watchdog pass runs it.'),btn('Pause','schedule_disable',()=>'Schedule paused.')]:btn('Enable','schedule_enable',()=>'Schedule enabled.','primary'))),
+    def.goal?el('p',{'data-sched':'goal'},String(def.goal)):null,
+    el('p',{class:'trig-small','data-sched':'state'},on?[s.next_run?['Next run ',settingsWhen(s.next_run)]:'Enabled',s.waiting_on?' · a run is open: '+s.waiting_on:'']:'Off. Enabling it pins this definition and commit; a later change waits for an owner.'),
+    s.problem?el('p',{class:'trig-problem','data-sched':'problem'},String(s.problem)):null,
+    el('p',{class:'trig-small'},el('code',{},CLI+' schedule '+(on?'run':'enable')+' '+name+' --repo '+dir)),
+    trigHealth(outcomes,'schedule'),
+    runs.length?settingsTable(['Due','Status','Why','Cost','Task'],runs.map((r,i)=>{const skip=outcomes[i]==='skipped',t=trigRunTask(d,r.handoff);
+      return [r.scheduled_for?settingsWhen(r.scheduled_for):'',TRIG_HEALTH[outcomes[i]][1],skip?el('span',{'data-skip':String(r.status)},el('code',{},String(r.status)),r.reason?' '+r.reason:''):r.reason||'',r.handoff?trigCost(t,r.usd):'',trigTask(r.handoff)]}))
+      :el('p',{class:'mute','data-trig':'empty'},'No runs yet. Each run lists here, with the task it started.'))}
+// trigSchedules: the Schedules section, full width under the triggers' runs.
+function trigSchedules(d){const list=d.schedules&&Array.isArray(d.schedules.schedules)?d.schedules.schedules:[];
+  return el('section',{class:'trig-col trig-runs','data-trig':'schedules','aria-label':'Schedules'},el('h3',{},'Schedules'),
+    el('p',{class:'trig-small'},'A repository defines them as [schedules.NAME] in its committed .agentd/tasks.toml. Run now makes an enabled one due at the next watchdog pass, under every rule its scheduled runs have.'),
+    list.length?list.map(s=>trigSchedule(d,s)):el('div',{class:'trig-card'},el('p',{class:'mute','data-trig':'empty'},'No schedules yet.')))}
+// end:trigger-runs
 function trigCard(name,title,about,...body){return el('section',{class:'trig-card','data-trig':name,'aria-label':title},el('h3',{},title),about?el('p',{class:'trig-small'},about):null,...body)}
 // Where triggers run: [triggers] fire on the host whose config turns them on, often a person's joined machine
 // rather than the server. A team server's GET /api/triggers may add where (kind server|hosts|server_and_hosts|
@@ -6609,17 +6675,17 @@ function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRen
   const head=whHead||(wh&&wh.kind==='nowhere'&&!on?'Off. Nothing starts a worker on its own: not this server, and no joined host.':own);
   // Latest runs is full width under the templates and settings (its six columns squeezed into the side column wrapped a letter a line).
   // An issue run's triage (verdict, confidence, label, fix task) is its own column, left out for a server that sends none.
-  const offers=Array.isArray(st.offers)?st.offers:[],tri=trigHasTriage(offers);
+  const offers=Array.isArray(st.offers)?st.offers:[],tri=trigHasTriage(offers),cost=trigHasTasks(d);
   const runsTitle=hostsShown?'Latest runs on this server':'Latest runs';
   const runs=el('section',{class:'trig-col trig-runs','data-trig':'offers','aria-label':runsTitle,tabindex:'-1'},el('h3',{},runsTitle),offers.length?
-    el('div',{class:'trig-card'},settingsTable(['When','Kind','For','Commit','Task',...(tri?['Triage']:[]),'Error'],offers.map(o=>[settingsWhen(o.created),trigKind(o),o.repo+'#'+o.number,o.head_sha?String(o.head_sha).slice(0,12):'',trigTask(o.handoff),...(tri?[trigTriage(o,st,trigTask)]:[]),o.error||(o.skipped?words(o.skipped):'')]))):
+    el('div',{class:'trig-card'},cost?trigHealth(offers.map(o=>trigOfferOutcome(d,o)),'triggers'):null,settingsTable(['When','Kind','For','Commit','Task',...(cost?['Cost']:[]),...(tri?['Triage']:[]),'Error'],offers.map(o=>[settingsWhen(o.created),trigKind(o),o.repo+'#'+o.number,o.head_sha?String(o.head_sha).slice(0,12):'',trigTask(o.handoff),...(cost?[o.handoff?trigCost(trigRunTask(d,o.handoff)):'']:[]),...(tri?[trigTriage(o,st,trigTask)]:[]),o.error||(o.skipped?words(o.skipped):'')]))):
     el('div',{class:'trig-card'},el('p',{class:'mute','data-trig':'empty'},'Nothing recorded yet. Each run links to the task it started.')),trigCancelBlock(d,()=>trigLoad()));
   const ownCmd=on?['Turned off from a terminal: ',el('code',{},CLI+' config set triggers.enabled false'),'.']:trigState('triggers',false,'',st.problem_when_enabled,d.enable,'fire');
   const rest=wh?trigWhereRest(wh):'',bad=whHead?false:on&&!!st.problem;
   const state=el('div',{class:'trig-card trig-state','data-trig':'state'},el('i',{class:'trig-dot'+(whHead?' on':on?st.problem?' bad':' on':''),'aria-hidden':'true'}),
     el('div',{},el('strong',{class:bad?'trig-problem':'','data-trig':'where'},head),rest?el('div',{class:'trig-small','data-trig':'where-rest'},rest):null,
       whHead?el('div',{class:'trig-small','data-trig':'own'},'This server’s own triggers: ',on?[el('span',{class:st.problem?'trig-problem':''},own),' ']:null,ownCmd):el('div',{class:'trig-small'},ownCmd)),
-    el('button',{type:'button',onclick:()=>{runs.scrollIntoView({block:'start'});runs.focus()}},'Runs'));
+    el('div',{class:'trig-actions'},on?el('button',{type:'button','data-write':'','data-trig-action':'pause',onclick:()=>trigPause()},'Pause'):null,el('button',{type:'button',onclick:()=>{runs.scrollIntoView({block:'start'});runs.focus()}},'Runs')));
   // Edit issue settings: the trigger_edit write, refused here (as Write is) while triggers are on; shown once there is a trigger and the server reports the issue settings.
   const editWhy=on?'Triggers are on. Turn them off from a terminal before editing.':'',canEdit=(st.repos||[]).length>0&&trigIssueFields(st).length>0;
   const edit=canEdit?el('div',{class:'trig-actions'},el('button',{type:'button','data-write':'','data-trig-action':'edit-issues','data-disabled-reason':editWhy||null,onclick:()=>trigIssueEdit()},'Edit issue settings'),editWhy?el('span',{class:'trig-small','data-edit-why':''},editWhy):null):null;
@@ -6634,7 +6700,7 @@ function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRen
     el('div',{class:'trig-actions'},el('button',{type:'button',onclick:()=>chatCopy(t.toml)},'Copy config'),el('button',{type:'button',class:'primary','data-write':'','data-disabled-reason':why||null,onclick:()=>trigWrite(t)},'Write to config.toml'),why?el('span',{class:'trig-small','data-write-why':''},why):null)));
   const left=el('section',{class:'trig-col','data-trig':'templates','aria-label':'Start from a template'},el('h3',{},'Start from a template'),el('p',{class:'mute'},'Copy one into config.toml, or write it there from here. Either way triggers stay off until you turn them on.'),fill,...tpls);
   const hosts=hostsShown?el('section',{class:'trig-col','data-trig':'hosts','aria-label':'Hosts'},el('h3',{},'Hosts'),el('div',{class:'trig-card'},trigHosts(d,'trig-problem',true))):null;
-  $('trig-body').replaceChildren(state,hosts,el('div',{class:'trig-cols'},left,el('div',{class:'trig-col'},settings,held,trigImprove(d),trigSignals(d))),runs);
+  $('trig-body').replaceChildren(state,hosts,el('div',{class:'trig-cols'},left,el('div',{class:'trig-col'},settings,held,trigImprove(d),trigSignals(d))),runs,trigSchedules(d));
   lockState()}
 $('trig-refresh').onclick=()=>trigLoad();
 // Triggers is shown to an owner only (#907 step 4): its rail item, the account menu's link, Settings'
