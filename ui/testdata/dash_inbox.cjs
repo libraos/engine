@@ -28,7 +28,8 @@ const inbox=[
  {id:'answered:1',kind:'answered',title:'Answered: use stable',from:'s-work',age:'1h'},
  {id:'stale:hof-old',kind:'stale',title:'Offer expired',goal:'Old offer',handoff:'hof-old',from:'s-alice',age:'9d'}];
 const waiting=[
- {what:'approval',ref:'apr-1',title:'Open a draft PR for the air gap check: gh pr create --draft',from:'s-work',handoff:'hof-apr',about:'acme/repo#12',can_answer:true,age:'4d'},
+ {what:'approval',ref:'apr-1',title:'Open a draft PR for the air gap check: gh pr create --draft',from:'s-work',handoff:'hof-apr',about:'acme/repo#12',can_answer:true,age:'4d',
+  votes:{count:1,needed:2,approver_role:'owner',voters:[{voter:'bob',decision:'approve',counts:true},{voter:'eve '+evil,decision:'approve',counts:false,why_not:'not an owner'},{voter:'dan',decision:'reject'}],cannot_vote:['carol']}},
  {what:'approval',ref:'apr-2',title:'Push to main',from:'s-work',handoff:'hof-apr',can_answer:false,required_role:'owner',age:'4d'},
  {what:'issue',ref:'acme/repo#7',title:'Reply needed on issue',age:'3d'},
  {what:'PR',ref:'acme/repo#3',title:'Ship fix',age:'2m'}];
@@ -109,6 +110,9 @@ const submitSheet=async(note)=>{const dlg=d.querySelector('dialog');assert(dlg,'
  await go('#inbox/approvals?item=apr-1');assert.equal(detail().dataset.id,'apr-1');
  assert(detail().querySelector('.ib-msg').textContent.includes('gh pr create --draft'),'the exact request is not shown');
  assert([...detail().querySelectorAll('a')].some(a=>a.textContent.startsWith('acme/repo#12')),'the PR it releases is not linked');
+ const votes=detail().querySelector('[data-votes="1/2"]');assert(votes,'approval progress missing from Inbox detail');
+ for(const text of ['1 of 2 approvals (role owner)','voted: bob','eve '+evil+' (does not count: not an owner)','dan (reject)','cannot vote (self approval off): carol'])assert(votes.textContent.includes(text),votes.textContent);
+ assert(!votes.querySelector('img'),'a voter name became markup');
  const n=writes.length;button(detail(),'Approve').click();await settle();await submitSheet('ok');
  assert.deepEqual(writes.at(-1),{action:'approval_answer',id:'apr-1',decision:'approve',note:'ok'});assert(w.location.hash.startsWith('#inbox/approvals'),'approving left the page');
  button(detail(),'Reject').click();await settle();await submitSheet('');assert.equal(writes.length,n+1,'a reject without a reason was sent');await submitSheet('Not this week');
@@ -149,6 +153,7 @@ const submitSheet=async(note)=>{const dlg=d.querySelector('dialog');assert(dlg,'
  assert(detail().querySelector('.failure-next').textContent.includes(wt+'/internal/dash.go'),'exact path lost from Details');
  await go('#inbox?item=blocked%3Ahof-ask%3A1');await settle();const chk=detail().querySelector('[data-k="check"]');
  assert(chk&&chk.textContent.startsWith('check failed in the worker’s folder')&&!chk.textContent.includes('3f9a1c2b'),'new-place worktree in the check line: '+(chk&&chk.textContent));
+ await go('#issues');assert($('board').querySelector('.krow [data-votes="1/2"]'),'approval progress missing from the Issues card');
  console.log('dash_inbox: ok',phone?'phone':'desktop',process.env.DASH_UI_THEME||'light');
  process.exit(0);
 })().catch(e=>{console.error(e);console.error('DOM errors:',errors);process.exit(1)});

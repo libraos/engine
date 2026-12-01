@@ -3560,7 +3560,12 @@ function apForeman(x){const ap=bs=>{for(const b of bs)if(b&&b.tagName==='BUTTON'
 // end:foreman-stops
 // One row of what waits on the user: an inbox item, a pending approval or
 // an issue. The kind is a muted word before the text, the actions on the right.
-function needNorm(x){return x.what==='approval'?{kind:'approval',id:x.ref,approval:x.ref,title:x.title,from:x.from,handoff:x.handoff,about:x.about,age:x.age,read:true,approvalOnly:true,can_answer:x.can_answer,required_role:x.required_role,answer_hint:x.answer_hint,self:x.self===true,spec:x.spec,mine:x.mine}:x}
+function needNorm(x){return x.what==='approval'?{kind:'approval',id:x.ref,approval:x.ref,title:x.title,from:x.from,handoff:x.handoff,about:x.about,age:x.age,read:true,approvalOnly:true,can_answer:x.can_answer,required_role:x.required_role,answer_hint:x.answer_hint,self:x.self===true,spec:x.spec,mine:x.mine,votes:x.votes}:x}
+// approvalVotesLine: under a project's policy of N approvers, k of N approvals that count now (the gate's own
+// count), who voted, and who cannot vote because self approval is off (#855). Nothing for an ungoverned approval.
+function approvalVotesLine(v,cls){if(!v||!v.needed)return null;const vs=v.voters||[],who=vs.map(x=>x.voter+(x.decision!=='approve'?' ('+x.decision+')':x.counts===false?' (does not count: '+(x.why_not||'not an approver')+')':''));
+  return el('div',{class:cls||'ib-dsub','data-votes':v.count+'/'+v.needed},el('b',{},v.count+' of '+v.needed+' approval'+(v.needed===1?'':'s')),' (role '+(v.approver_role||'')+')',
+    who.length?' · voted: '+who.join(', '):' · no votes yet',(v.cannot_vote||[]).length?' · cannot vote (self approval off): '+v.cannot_vote.join(', '):'')}
 // extra is the card's own actions when a need row sits on an Issues card
 // ({visible, more}): one menu per card, so they join this row's instead of a second More.
 // {inbox:true} is an Inbox row, which has no card: it gets the work item's own buttons.
@@ -3630,7 +3635,7 @@ function needRow(x,extra,onCard){
   // On a card the card says when; the row says who. A failure's reason is said in full, never cut.
   const age=onCard?'':x.age;
   return el('div',{class:'krow'+(x.read?'':' unread')},el('span',{class:'why'+(failed?' full':''),title:failed?'':x.title},el('span',{class:'k'},kind+' '),text),
-    from||age?el('span',{},from,age?' '+age+' ago':''):null,acts.length?el('div',{class:'kact'},acts):null,fstop?foremanCardDetail(x):failed?failureDetail(x,true):failureDetail(x))}
+    from||age?el('span',{},from,age?' '+age+' ago':''):null,x.approvalOnly?approvalVotesLine(x.votes,'mute'):null,acts.length?el('div',{class:'kact'},acts):null,fstop?foremanCardDetail(x):failed?failureDetail(x,true):failureDetail(x))}
 function needItems(d){
   const open=new Map((d.handoff_list||[]).map(h=>[h.id,h])),done=new Set((d.done||[]).filter(x=>x.what==='handoff').map(x=>x.ref));
   const movedOn=x=>x.kind!=='failed'&&x.kind!=='blocked'?false:done.has(x.handoff)||(h=>!!h&&h.state==='claimed'&&!!h.dispatched&&!h.worker_state&&(h.attempts||[]).some(a=>a.running))(open.get(x.handoff));
@@ -3779,7 +3784,7 @@ function inboxDetail(raw){
       x.from?el('span',{},x.kind==='answered'?'by ':'from ',sessLink(x.from)):null,x.age?el('span',{},x.age+' ago'):null),inboxRefs(raw,'ib-drefs'));
   const ask=x.kind==='blocked'?[el('div',{class:'ib-msg'},x.worker_wait||h&&h.worker_wait||'The worker ended its turn and is waiting for a reply.'),workerReport(x)]:
     foremanStop(x)?foremanFacts(x):
-    x.approvalOnly||x.kind==='spec'?[el('div',{class:'ib-msg'},x.title),inboxReleases(x)]:
+    x.approvalOnly||x.kind==='spec'?[el('div',{class:'ib-msg'},x.title),inboxReleases(x),approvalVotesLine(x.votes)]:
     x.kind==='lesson'&&x.lesson?[lessonFacts(x)]:
     [plainText(full)!==cardTitle(full)?el('div',{class:'ib-msg'},full):null,failureDetail(x),x.kind==='review'?openPRInboxLine(x):null,x.kind==='result'?resultInboxLine(x):null];
   return [back,head,...ask.filter(Boolean),x.handoff?inboxProgress(x.handoff):null,x.kind==='blocked'?inboxAnswer(x):null,el('div',{class:'kact'},needActs(x,{inbox:true,detail:true})),x.kind==='blocked'?blockedHow(x):null].filter(Boolean)}
@@ -7881,7 +7886,7 @@ function apNeedRow(x,inTask,open){const failed=x.kind==='failed'||x.kind==='stop
   const h=!inTask&&open&&x.handoff&&lastDash&&[...(lastDash.handoff_list||[]),...(lastDash.done||[]).filter(y=>y.what==='handoff').map(y=>({...y,id:y.ref}))].find(y=>y.id===x.handoff),about=h&&(h.title||h.goal);
   return el('div',{class:'ap-need','data-kind':x.approvalOnly?'approval':foremanStop(x)?'foreman-'+x.kind:x.kind||'','data-id':x.approval||x.id||null},el('div',{class:'ap-ntext'},el('b',{},apKind(x)),' ',text),
     about&&about!==x.title?el('div',{class:'ap-mute ap-about'},'Task: '+about):null,
-    x.age?el('div',{class:'ap-mute'},(x.from&&!inTask?'from '+sessLabel(x.from)+' · ':'')+x.age+' ago'):null,acts.length?el('div',{class:'ap-acts'},acts):null,...notes)}
+    x.age?el('div',{class:'ap-mute'},(x.from&&!inTask?'from '+sessLabel(x.from)+' · ':'')+x.age+' ago'):null,x.approvalOnly?approvalVotesLine(x.votes,'ap-mute'):null,acts.length?el('div',{class:'ap-acts'},acts):null,...notes)}
 function apInbox(d,md){const box=$('ap-inbox'),xs=apNeeds(d).filter(x=>!AP.hid||x.handoff!==AP.hid);box.hidden=!xs.length;if(!xs.length){box.replaceChildren();return}
   const count=d.attention_version?new Set(xs.map(x=>x.handoff||inboxKey(x))).size:xs.length;
   box.replaceChildren(el('h2',{class:'ap-h'},'Needs you',el('span',{class:'ap-count'},String(count))),...xs.map(x=>apNeedRow(x,false)))}

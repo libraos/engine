@@ -18,7 +18,7 @@ const list=[
  task('hof-x1',{title:'Bob’s rollout',from:'s-bob',from_user:'bob',mine:false,mark:'needs_you'})];
 const longAsk='Open a draft PR for the billing export rename: gh pr create --draft --base main --title "Rename the billing export columns" --body "Renames three columns and keeps aliases for one release" '+evil;
 const waiting=[
- {what:'approval',ref:'apr-1',title:longAsk,from:'w-hof-a1',handoff:'hof-a1',can_answer:true,age:'4m',mine:true},
+ {what:'approval',ref:'apr-1',title:longAsk,from:'w-hof-a1',handoff:'hof-a1',can_answer:true,age:'4m',mine:true,votes:{count:0,needed:1,approver_role:'owner',voters:[],cannot_vote:['carol']}},
  {what:'approval',ref:'apr-2',title:'Push the rollout branch',from:'w-hof-x1',handoff:'hof-x1',can_answer:true,age:'9m',mine:false}];
 const lesson={id:'lesson:lsn-a1',kind:'lesson',title:'Lesson proposed (seen 3 time(s)): Check stopped at its time limit (10m0s)',from:'agentd',age:'2h',mine:true,lesson:'lsn-a1',count:3,lesson_state:'proposed',lesson_version:1,
  lesson_text:{title:'Check stopped at its time limit',happened:'The check ran out of time',why:'The suite is slow',next:'Raise the check limit'}};
@@ -69,6 +69,8 @@ const openLeft=async()=>{if(phone&&!body.classList.contains('app-left-open')){cl
  assert(block.length>400&&!/text-overflow|nowrap|line-clamp/.test(block),'the Inbox CSS clips text');
  assert(/var\(--o-card\)/.test(block)&&/var\(--o-fg\)/.test(block)&&!/#[0-9a-f]{3,6}\b/i.test(block),'the Inbox CSS does not follow the app theme');
  assert(/Task: Rename the billing export columns/.test(a1.textContent),'the approval does not name its task');
+ const votes=q('[data-votes="0/1"]',a1);assert(votes,'approval progress missing from the app Inbox');
+ assert.equal(votes.textContent,'0 of 1 approval (role owner) · no votes yet · cannot vote (self approval off): carol');
  // The personal app never answers an approval: no Approve or Reject, but where to answer it and the commands to copy.
  assert(!btns(a1).includes('Approve')&&!btns(a1).includes('Reject'),'the app offers an answer it cannot send: '+btns(a1));
  const where=q('[data-where="approval"]',a1);assert(where&&/does not answer approvals/.test(where.textContent)&&/in the dash, or at your own terminal/.test(where.textContent),'no where for apr-1');
@@ -91,6 +93,7 @@ const openLeft=async()=>{if(phone&&!body.classList.contains('app-left-open')){cl
  await openLeft();const bell=q('#app-shell [data-app-action="bell"]');click(bell);await settle();assert(shown(page())&&q('.app-phead h2',page()).textContent==='Inbox','the bell does not open the Inbox');
  // Everyone's: Bob's approval too, which I may answer elsewhere; the choice is not a filter on the badge.
  click(scope('all'));await settle();assert.equal(scope('all').getAttribute('aria-pressed'),'true');assert(rowOf('apr-2'),'Everyone’s lacks Bob’s approval');
+ assert(!q('[data-votes]',rowOf('apr-2')),'ungoverned approval shows vote progress');
  assert(/Task: Bob’s rollout/.test(rowOf('apr-2').textContent));assert.equal($('app-inbox-count').textContent,'5');
  click(scope('mine'));await settle();assert(!rowOf('apr-2'),'Mine came back with Bob’s approval');
  // A redraw (the 10 s refresh) keeps the page and its scope.
