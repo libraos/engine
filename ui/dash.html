@@ -1362,6 +1362,10 @@ select.appnt-input{height:34px;padding-right:28px}
 .app-edbody{flex:1;min-height:0;overflow:auto;background:var(--o-editor)}
 .app-diff{margin:0;padding:4px 0;font:13.5px/19px var(--o-mono);color:var(--o-fg);counter-reset:none}
 .app-diff>span{display:block;padding:0 12px 0 92px;white-space:pre;position:relative}.app-diff>span[data-n]:before{content:attr(data-n);position:absolute;left:0;width:80px;text-align:right;color:#237893}
+.rv-diff>span{display:block;min-height:1.4em}.rv-diff>span[data-n]{cursor:pointer}.rv-diff>span[data-n]:hover{background:color-mix(in srgb,var(--accent,#3b82f6) 12%,transparent)}.rv-diff>.rv-add{color:var(--good,#2f7d32)}.rv-diff>.rv-del{color:var(--bad,#b3261e)}
+.rv-cmt{display:block;margin:2px 0 6px;padding:6px 8px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--card,transparent);font:12px/1.4 system-ui,sans-serif;white-space:normal;cursor:default}
+.rv-cmt textarea{display:block;width:100%;box-sizing:border-box;min-height:48px;margin:0 0 6px;font:inherit}.rv-cmt-text{white-space:pre-wrap}.rv-cmt button{margin-right:6px}
+.rv-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.rv-bar .rv-note{flex:1}
 .app-diff>.app-dadd{background:color-mix(in srgb,#9bb955 33%,transparent)}.app-diff>.app-ddel{background:color-mix(in srgb,#ff0000 14%,transparent)}.app-diff>.app-dhunk{color:var(--o-mfg);background:color-mix(in srgb,var(--o-fg) 4%,transparent)}
 .app-file{margin:0;padding:8px 14px;font:13px/1.5 var(--o-mono);white-space:pre;color:var(--o-fg)}
 /* right sidebar panels (§4.1 Explorer, §4.2 Source Control) */
@@ -3140,7 +3144,7 @@ function changeEl(x){const c=x&&x.change;if(!c)return null;
   return el('span',{class:'kchange',title:'Changed on the worker branch: '+changeText(c)},c.files+(c.files===1?' file ':' files '),el('span',{class:'add'},'+'+(c.added||0)),' ',el('span',{class:'del'},'−'+(c.deleted||0)))}
 function changesCount(f){return el('span',{class:'changes-n'},f.binary?el('span',{class:'mute'},'binary'):[el('span',{class:'add'},'+'+f.added),' ',el('span',{class:'del'},'−'+f.deleted)])}
 // changesFile is one file's diff, as text; too large, the terminal command instead.
-function changesFile(d,f){return [el('h6',{},el('code',{},f.path)),f.diff?el('pre',{class:'openpr-patch'},f.diff):null,
+function changesFile(d,f){return [el('h6',{},el('code',{},f.path)),f.diff?rvMay(d.handoff)?rvDiff(d.handoff,f.path,f.diff):el('pre',{class:'openpr-patch'},f.diff):null,
   f.too_large?el('p',{class:'mute'},(f.truncated?'Cut here: ':'')+'too large — see the terminal command: ',el('code',{},d.terminal||'')):!f.diff?el('p',{class:'mute'},f.binary?'Binary file: no text diff.':'No text diff.'):null]}
 // changesView lists the changed files at the side; the chosen one's diff is
 // beside it, the first file until a person picks another (kept across redraws).
@@ -3148,9 +3152,70 @@ function changesView(d){const files=d.files||[];if(!files.length)return el('p',{
   const c=OPENPR[d.handoff]||(OPENPR[d.handoff]={});let at=Math.max(0,files.findIndex(f=>f.path===c.file));
   const view=el('div',{class:'changes-view','aria-live':'polite'},changesFile(d,files[at]));
   const pick=i=>{at=i;c.file=files[i].path;buttons.forEach((b,j)=>j===i?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));view.replaceChildren(...changesFile(d,files[i]).filter(Boolean))};
+  // The inline review (region:diff-review) once /api/taskmsg says this person may message the worker.
+  if(rvAsk(d.handoff))twMsgLoad(d.handoff).then(()=>{if(view.isConnected&&rvMay(d.handoff))view.replaceChildren(...changesFile(d,files[at]).filter(Boolean))}).catch(()=>{});
   const buttons=files.map((f,i)=>el('button',{type:'button',class:'changes-file',title:f.path,'aria-current':i===at?'true':null,onclick:()=>pick(i)},el('code',{},f.path),changesCount(f)));
   return el('div',{class:'openpr-diff'},el('div',{class:'changes'},el('nav',{class:'changes-files','aria-label':'Changed files'},buttons),view),
     d.too_large?el('p',{class:'field-hint'},'The diff is over 200 KB, so only part of it is shown. The whole change: ',el('code',{},d.terminal||'')):null)}
+// region:diff-review (#864): comments on lines of a task's diff, sent to its worker as one message.
+// For a person who may message the worker (GET /api/taskmsg's may: the handoff's sender, its person or an
+// owner; never a viewer or the shared token) and while a worker reads it or a send would start one, each
+// line of the new side is numbered and a click opens a comment box under it. Comments are kept per task
+// across its files (RV) until Send review: the task_review action, which the server checks again and sends
+// as one message, each comment with its path, line and the line quoted, to the worker (or starts it again
+// on its branch with them, as the message box does), with a line in the task's history. Not on the
+// personal app, whose action allowlist has no task_review.
+const RV={};
+function rvList(hid){return RV[hid]||(RV[hid]=[])}
+function rvAsk(hid){return !!hid&&typeof TW!=='undefined'&&typeof pageMay==='function'&&pageMay('task_review')&&!(TW.msg[hid]||{}).data}
+function rvMay(hid){if(!hid||typeof TW==='undefined'||typeof pageMay!=='function'||!pageMay('task_review'))return false;const d=(TW.msg[hid]||{}).data;return !!(d&&d.may&&(d.live||d.followup))}
+// rvLines numbers the diff's new side from each hunk header: each line a block, its text as
+// in the diff; a removed line and the file headers have no number.
+function rvLines(diff){const out=[];let n=0;
+  for(const l of String(diff||'').split('\n')){const m=/^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+    if(m){n=+m[1];out.push(el('span',{class:'rv-hunk'},l));continue}
+    if(!n||l.startsWith('\\')){out.push(el('span',{},l));continue}
+    if(l.startsWith('-')){out.push(el('span',{class:'rv-del'},l));continue}
+    const at=n++;out.push(el('span',{class:l.startsWith('+')?'rv-add':null,'data-n':String(at),title:'Line '+at+': click to comment'},l))}
+  return out}
+// rvAdd keeps a comment on line (a new-side number) of path; quote is the line as shown, its +/space
+// marker dropped. False when there is nothing to keep.
+function rvAdd(hid,path,line,shown,text){text=String(text||'').trim();line=+line;if(!text||!path||!(line>=1))return false;
+  rvList(hid).push({path,line,quote:String(shown||'').replace(/^[+ ]/,''),text});return true}
+// rvSend sends the task's comments as one review; they stay when the server refuses it.
+async function rvSend(hid){const list=rvList(hid);if(!list.length)return null;
+  const r=await act({action:'task_review',id:hid,comments:list.map(c=>({path:c.path,line:c.line,quote:c.quote,text:c.text}))});
+  RV[hid]=[];return r}
+// rvDiff is path's diff with its comments under their lines, and the review's bar below it.
+function rvDiff(hid,path,diff){const pre=el('pre',{class:'openpr-patch rv-diff','aria-label':'Diff of '+path+': click a line to comment on it'},rvLines(diff));
+  const box=el('div',{class:'rv','data-k':'review'},pre);let bar=null;
+  const draw=()=>{for(const x of [...pre.querySelectorAll('.rv-cmt')])x.remove();
+    rvList(hid).forEach((c,i)=>{if(c.path!==path)return;const at=pre.querySelector('span[data-n="'+c.line+'"]');if(!at)return;
+      at.after(el('div',{class:'rv-cmt','data-k':'review-comment'},el('div',{class:'rv-cmt-text'},c.text),
+        el('button',{type:'button',onclick:e=>{e.stopPropagation();rvList(hid).splice(i,1);draw()}},'Remove')))});
+    const nb=rvBar(hid,draw);if(bar)bar.replaceWith(nb);else box.append(nb);bar=nb};
+  pre.addEventListener('click',e=>{const ln=e.target&&e.target.closest&&e.target.closest('span[data-n]');
+    if(!ln||ln.parentNode!==pre||typeof getSelection==='function'&&String(getSelection()||''))return;rvEdit(hid,path,ln,draw)});
+  draw();return box}
+// rvEdit opens the comment box under a numbered line.
+function rvEdit(hid,path,line,draw){const n=line.dataset.n,next=line.nextElementSibling;
+  if(next&&next.dataset.k==='review-edit'){next.querySelector('textarea').focus();return}
+  const input=el('textarea',{rows:'2',maxlength:'1500','aria-label':'Comment on '+path+' line '+n,placeholder:'Comment on line '+n+' (Ctrl+Enter adds it)'});
+  const add=()=>{if(rvAdd(hid,path,n,line.textContent,input.value)){edit.remove();draw()}else input.focus()};
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();add()}else if(e.key==='Escape'){e.preventDefault();edit.remove()}});
+  const edit=el('div',{class:'rv-cmt','data-k':'review-edit',onclick:e=>e.stopPropagation()},input,
+    el('button',{type:'button',class:'primary',onclick:add},'Add comment'),el('button',{type:'button',onclick:()=>edit.remove()},'Cancel'));
+  line.after(edit);input.focus()}
+// rvBar: how many comments are waiting, and Send review.
+function rvBar(hid,draw){const list=rvList(hid),n=list.length,files=new Set(list.map(c=>c.path)).size;
+  const note=n?n+' comment'+(n===1?'':'s')+(files>1?' on '+files+' files':'')+' not sent yet. Send review gives them to the worker as one message.':'Click a line of the change to comment on it. Comments go to the worker together, as one message.';
+  const send=el('button',{type:'button',class:'primary','data-write':true,'aria-disabled':n?null:'true',onclick:async()=>{if(!rvList(hid).length||send.getAttribute('aria-disabled')==='true')return;
+    send.setAttribute('aria-disabled','true');send.textContent='Sending…';
+    try{const r=await rvSend(hid);toast(r&&r.followup?'A worker is starting on the task’s branch with your review':'Review sent to the worker',true);delete (TW.msg[hid]||{}).data;if(r&&r.followup)refresh()}
+    catch(e){toast(errorText(e),false)}finally{draw()}}},'Send review');
+  return el('div',{class:'rv-bar','data-k':'review-bar'},el('span',{class:'rv-note mute',role:'status'},note),
+    n?el('button',{type:'button',onclick:()=>{RV[hid]=[];draw()}},'Discard'):null,send)}
+// end:diff-review
 // end:changes
 // region:checks: a task's check command and its runs, newest first, as handoff show
 // lists them (GET /api/checks). It reads only; nothing here runs a check.
