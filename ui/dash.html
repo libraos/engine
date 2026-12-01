@@ -514,6 +514,8 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 /* layout review J, M: the Whose work select in History's one filter row; on a phone the search, Failed and Filters share a row and the last row has no rule under it */
 .hfilter>.ins-scope{margin:0}
 @media(max-width:860px){.hfilter #h-q{width:auto;flex:1 1 140px;min-width:0}#h-table tr:last-child{border-bottom:0}}
+/* the Download CSV button above each Insights and History table */
+.csvbar{display:flex;justify-content:flex-end;padding:0 0 4px}.csvdl{font-size:12px;padding:2px 8px}
 /* end:css-insights */
 /* region:css-insights-overview: outcome cards, weekly chart, failure classes and the table by agent and model */
 .host-tag{border:1px solid var(--line);border-radius:4px;font-size:11px;margin-left:6px;padding:0 4px;white-space:nowrap}.ins-scope{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px;font-size:var(--fs-s)}.ins-scope label,.ins-plabel{font-weight:400;color:var(--mute);font-size:var(--fs-s)}.ix-period{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.pr-scope{font-size:var(--fs-s);margin-left:8px}#ins-period{margin:0 0 8px}
@@ -5709,8 +5711,8 @@ function runs(d){const rs=d.runs||[],box=document.getElementById('runs');box.hid
     el('td',{},el('b',{},r.project||'–'),' '+(r.arm||'–')),
     el('td',{},runStatus(r)),
     el('td',{class:'num'},r.checks||'–'),el('td',{class:'num'},fmt(r.minutes,1)),el('td',{class:'num'},fmt(r.usd,2)),
-    el('td',{class:'step'+(r.failure_step?'':' none')},r.failure_step?el('div',{},failureText(r.failure_step),el('details',{},el('summary',{},'Raw detail'),el('pre',{class:'body'},r.failure_step))):'–'),
-    el('td',{title:utcTitle(r.started)||null},fmtTime(r.started,'short',true)))))}
+    el('td',{class:'step'+(r.failure_step?'':' none'),'data-csv':r.failure_step||''},r.failure_step?el('div',{},failureText(r.failure_step),el('details',{},el('summary',{},'Raw detail'),el('pre',{class:'body'},r.failure_step))):'–'),
+    el('td',{title:utcTitle(r.started)||null,'data-csv':csvIso(r.started)},fmtTime(r.started,'short',true)))))}
 /* task outcomes, workflow and reference numbers: read on load, on a range change and every 5 min, not on each refresh */
 let metricsRequest=0;
 // infoTip: a small "i" beside an indicator. Hover, focus or a tap shows what the
@@ -5801,7 +5803,7 @@ function metricsBody(m){const co=m.cost,box=metricsGroups(m);if(!m.tasks.all&&!m
     box.push(el('div',{class:'mcharts'},counts,money),chartTable(ch,zone))}
   const top=m.expensive||[];
   if(top.length)box.push(el('div',{class:'tablewrap'},el('table',{},el('thead',{},el('tr',{},el('th',{},'Most expensive'),el('th',{class:'num'},'$ est.'),el('th',{class:'num'},'Min'),el('th',{class:'num'},'Workers'),el('th',{},'Merged'))),
-    el('tbody',{},top.map(p=>el('tr',{},el('td',{},wkLink(p.ref),' ',p.title||'',p.partial?' (floor)':'',p.shared?' (shares a handoff)':''),el('td',{class:'num'},'~'+Number(p.usd).toFixed(2)),el('td',{class:'num'},Number(p.minutes).toFixed(0)),el('td',{class:'num'},p.workers),el('td',{},(p.merged_at||'').slice(5,16).replace('T',' '))))))));
+    el('tbody',{},top.map(p=>el('tr',{},el('td',{},wkLink(p.ref),' ',p.title||'',p.partial?' (floor)':'',p.shared?' (shares a handoff)':''),el('td',{class:'num'},'~'+Number(p.usd).toFixed(2)),el('td',{class:'num'},Number(p.minutes).toFixed(0)),el('td',{class:'num'},p.workers),el('td',{'data-csv':csvIso(p.merged_at)},(p.merged_at||'').slice(5,16).replace('T',' '))))))));
   if(m.scorers){box.push(el('div',{class:'msub'},'Scorers'),el('div',{class:'mtiles',id:'m-scorers'},m.scorers.map(r=>metricsTile(r.judged?r.passed+' of '+r.judged:'–',r.scorer,[r.judged?'judged in this range passed':'nothing judged in this range',r.judge_failed?r.judge_failed+' judge failed':'',r.running?r.running+' judging':''].filter(Boolean).join('; ')))))}
   return box}
 const SVGNS='http://www.w3.org/2000/svg';
@@ -5862,10 +5864,10 @@ function chartTable(ch,zone){return el('details',{class:'mtable'},el('summary',{
 // loadBench: rounds with the numbers of agentd bench report; no section with none.
 let benchRequest=0;
 function benchMoney(c){return c.passed===0?'-':c.usd_per_pass===null||c.usd_per_pass===undefined?'?':'$'+Number(c.usd_per_pass).toFixed(2)}
-function benchRoundRows(r){const name=el('div',{},r.handoff?wkLink(r.handoff,r.id):el('code',{},r.id)),sub=el('div',{class:'mute'},[r.suite,r.state,fmtTime(r.started,'date'),r.imported?'imported '+fmtTime(r.imported,'date'):''].filter(Boolean).join(' · '));
-  if(r.error)return [el('tr',{},el('td',{},name,sub),el('td',{colspan:5,class:'step'},r.error))];
-  const note=r.common_tasks+' of '+r.tasks+' tasks comparable',open=el('button',{class:'linkish','data-round':r.id,'aria-label':'Details of round '+r.id,onclick:()=>benchOpen(r.id)},'Details');
-  return (r.configs||[]).map((c,i)=>el('tr',{},el('td',{},i?null:[name,sub,el('div',{class:'mute'},note),open]),el('td',{},benchPickBox(r.id+':'+c.config,c.config)),el('td',{class:'num'},c.passed+'/'+c.trials),el('td',{class:'num'},c.tokens===null||c.tokens===undefined?'?':Number(c.tokens).toLocaleString('en-US')),el('td',{class:'num'},benchMoney(c)),el('td',{class:'num'},Number(c.mean_minutes).toFixed(1))))}
+function benchRoundRows(r){const name=el('div',{},r.handoff?wkLink(r.handoff,r.id):el('code',{},r.id)),sub=el('div',{class:'mute'},[r.suite,r.state,fmtTime(r.started,'date'),r.imported?'imported '+fmtTime(r.imported,'date'):''].filter(Boolean).join(' · ')),csv=[r.id,r.suite,r.state,csvIso(r.started),r.imported?'imported '+csvIso(r.imported):''].filter(Boolean).join(' · ');
+  if(r.error)return [el('tr',{},el('td',{'data-csv':csv},name,sub),el('td',{colspan:5,class:'step'},r.error))];
+  const note=r.common_tasks+' of '+r.tasks+' tasks comparable',open=el('button',{class:'linkish','data-round':r.id,'data-csv-skip':true,'aria-label':'Details of round '+r.id,onclick:()=>benchOpen(r.id)},'Details');
+  return (r.configs||[]).map((c,i)=>el('tr',{},el('td',i?{}:{'data-csv':csv+' · '+note},i?null:[name,sub,el('div',{class:'mute'},note),open]),el('td',{},benchPickBox(r.id+':'+c.config,c.config)),el('td',{class:'num'},c.passed+'/'+c.trials),el('td',{class:'num'},c.tokens===null||c.tokens===undefined?'?':Number(c.tokens).toLocaleString('en-US')),el('td',{class:'num'},benchMoney(c)),el('td',{class:'num'},Number(c.mean_minutes).toFixed(1))))}
 async function loadBench(){const request=++benchRequest,sec=$('bench');
   try{const r=await fetch('/api/bench',{cache:'no-store',headers:auth()});if(request!==benchRequest)return;
     if(r.status===401){sec.hidden=true;return}
@@ -6135,11 +6137,11 @@ function histEnd(r){const reasons=r.end_reasons||[],check=r.failed&&r.check&&r.c
 function histRow(r){const open=()=>showWorkItem(r.id),depth=r.depth||0;
   return el('tr',{class:'hrow','data-ref':r.id,onclick:e=>{if(!e.target.closest('a,button'))open()}},
     el('td',{'data-label':'State'},histState(r)),
-    el('td',{class:'hgoal','data-label':'Goal'},depth?el('span',{class:'hsub',title:'Part of '+(r.parent||'its parent')},'↳'):null,el('a',{href:itemHash(null,r.id)},shortTitle(r.goal||r.id)),hostTag(r),r.hidden_children?el('div',{class:'mute'},r.hidden_children+' more steps in the detail'):null),
+    el('td',{class:'hgoal','data-label':'Goal','data-csv':r.goal||r.id},depth?el('span',{class:'hsub',title:'Part of '+(r.parent||'its parent')},'↳'):null,el('a',{href:itemHash(null,r.id)},shortTitle(r.goal||r.id)),hostTag(r),r.hidden_children?el('div',{class:'mute'},r.hidden_children+' more steps in the detail'):null),
     el('td',{'data-label':'Worker',title:r.model||''},r.worker?toolName(r.worker):'Not recorded'),
     el('td',{class:'hend'+(r.failed?' bad':''),'data-label':'End reason',title:(r.end_reasons||[]).join(' → ')},histEnd(r)),
     el('td',{class:'num','data-label':'Minutes'},r.minutes===undefined?'Not recorded':Number(r.minutes).toFixed(1)),
-    el('td',{'data-label':'Finished',title:utcTitle(r.updated)||null},fmtTime(r.updated,'date')||'Not recorded'))}
+    el('td',{'data-label':'Finished',title:utcTitle(r.updated)||null,'data-csv':csvIso(r.updated)},fmtTime(r.updated,'date')||'Not recorded'))}
 function readHistoryRoute(r){insScopeRead(r);const p=r.params||new URLSearchParams();for(const [k,id] of Object.entries(HFIELDS)){if(['state','source','creator'].includes(k)&&p.get(k))histFill(id,[p.get(k)],'All '+k+'s');$(id).value=p.get(k)||''}$('h-q').value=p.get('q')||'';HIST.failed=p.get('failed')==='1';$('h-failed').setAttribute('aria-pressed',String(HIST.failed));$('h-failed').setAttribute('aria-checked',String(HIST.failed));HIST.outcome=p.get('outcome')&&p.get('since')&&p.get('until')?{outcome:p.get('outcome'),since:p.get('since'),until:p.get('until')}:null;histOutcomeChip();const trail=p.getAll('cursor');HIST.cursors=['',...trail]}
 function saveHistoryRoute(){const p=histParams();for(const c of HIST.cursors.slice(1))p.append('cursor',c);routeQuery('insights/history',p)}
 async function loadHistory(){const request=++HIST.request,note=$('h-note'),p=histParams(),filtered=[...p.keys()].length>0,cursor=HIST.cursors[HIST.cursors.length-1];
@@ -6167,6 +6169,48 @@ $('h-filters').addEventListener('submit',e=>{e.preventDefault();histRestart()});
 $('h-failed').onclick=()=>{HIST.failed=!HIST.failed;$('h-failed').setAttribute('aria-pressed',String(HIST.failed));$('h-failed').setAttribute('aria-checked',String(HIST.failed));histRestart()};
 $('h-outcome').onclick=()=>{HIST.outcome=null;histOutcomeChip();histRestart()};
 $('h-clear').onclick=()=>{for(const id of Object.values(HFIELDS))$(id).value='';$('h-q').value='';HIST.failed=false;HIST.outcome=null;histOutcomeChip();$('h-failed').setAttribute('aria-pressed','false');$('h-failed').setAttribute('aria-checked','false');histRestart()};
+// region:csv: every table on Insights (Outcomes, Usage & cost) and History has a Download CSV
+// button that exports the rows the table shows now, filters applied, in its order: a header row
+// from its head, then each body row; a cell's data-csv (an ISO date or time, a full goal) beats its
+// text. Built in the page from what it already read, so it needs no route and no permission of its
+// own: whoever sees the table may download it, nothing else. A value that starts with =, +, -, @,
+// a tab or a carriage return is prefixed with ' so a spreadsheet takes it as text, not a formula.
+const CSV_PAGES=['page-history','page-success','page-usage'];
+function csvCell(v){let s=v===null||v===undefined?'':String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function csvText(rows){return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
+// csvIso: a time as ISO 8601 in UTC, '' when there is none.
+function csvIso(at){const d=at===null||at===undefined||at===''?null:new Date(typeof at==='number'?at:String(at));return d&&!isNaN(d)?d.toISOString():''}
+// csvCellText: a cell as the table shows it, without the "i" explanations, form controls or
+// anything marked data-csv-skip; block elements are words apart.
+function csvCellText(c){if(c.dataset&&c.dataset.csv!==undefined)return c.dataset.csv;
+  const t=c.querySelector&&c.querySelectorAll('time[datetime]');if(t&&t.length===1&&t[0].textContent.trim()===c.textContent.trim())return t[0].getAttribute('datetime');
+  const out=[],walk=n=>{if(n.nodeType===3){out.push(n.nodeValue);return}if(n.nodeType!==1)return;
+    if(n.matches('.itip,[data-csv-skip],input,select,textarea,summary,script,style'))return;
+    const block=/^(DIV|P|LI|BR|UL|OL|DETAILS|PRE)$/.test(n.tagName);if(block)out.push(' ');for(const k of n.childNodes)walk(k);if(block)out.push(' ')};
+  for(const k of c.childNodes)walk(k);return out.join('').replace(/\s+/g,' ').trim()}
+// csvRows: the header row, then the rows shown, a spanning cell followed by empty ones so the
+// columns stay in place; a hidden row and a lone cell across the whole table (a "nothing here"
+// note) are not rows of the table.
+function csvRows(table){const line=tr=>{const out=[];for(const c of tr.cells){out.push(csvCellText(c));for(let i=1;i<(Number(c.colSpan)||1);i++)out.push('')}return out};
+  const heads=table.tHead?[...table.tHead.rows]:[],head=heads.length?line(heads[heads.length-1]):[],width=head.length;
+  const body=[...table.tBodies].flatMap(b=>[...b.rows]).concat(table.tFoot?[...table.tFoot.rows]:[]).filter(tr=>!tr.hidden&&!(width>1&&tr.cells.length===1&&(Number(tr.cells[0].colSpan)||1)>=width));
+  const rows=body.map(line);if(!heads.length&&rows.length)return rows;return [head,...rows]}
+// csvName: the file is named after the table's caption, else its section's heading, and today's date.
+function csvName(table){const sec=table.closest('section'),h=table.caption||(sec&&sec.querySelector('h2,h3'))||null,page=table.closest('.page');
+  const base=(h?csvCellText(h):'')||(page&&page.id==='page-history'?'History':'table');
+  const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return (base.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'table')+'-'+day+'.csv'}
+function csvDownload(table){const blob=new Blob(['﻿'+csvText(csvRows(table))],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=csvName(table);a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+// csvDecorate: a button for each table under root that has none, at the top of the table's own
+// box (so it hides with it), else just before the table.
+function csvDecorate(root){for(const table of root.querySelectorAll('table:not([data-csv-ready])')){table.setAttribute('data-csv-ready','');
+  const title=csvName(table).replace(/-\d{4}-\d{2}-\d{2}\.csv$/,'').replace(/-/g,' '),
+    bar=document.createElement('div'),b=document.createElement('button');bar.className='csvbar';b.type='button';b.className='csvdl';b.textContent='Download CSV';
+  b.title='Download the rows shown, as CSV';b.setAttribute('aria-label','Download '+title+' as CSV');b.addEventListener('click',()=>csvDownload(table));bar.append(b);
+  const box=table.parentElement;if(box&&box.tagName==='DIV'&&box.children.length===1)box.prepend(bar);else table.before(bar)}}
+// end:csv
+for(const id of CSV_PAGES){const root=$(id);if(!root)continue;csvDecorate(root);new MutationObserver(()=>csvDecorate(root)).observe(root,{childList:true,subtree:true})}
 // end:insights
 // region:search: one box over the find index (GET /api/search), opened from the
 // top bar or with Ctrl+K / Cmd+K. Results come grouped by kind and limited by the
