@@ -539,6 +539,8 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 /* end:css-insights-overview */
 /* Outcomes and Usage & cost share one control row. */
 .ix-over{margin:0 0 16px}.ix-over .ov-charts{margin-top:8px}.ix-usd{fill:var(--amber);background:var(--amber)}.ix-over>.mtable{margin-top:8px}.ix-over table{font-size:var(--fs-s);white-space:nowrap}.ix-over caption{text-align:left;color:var(--mute)}
+.ins-headline{display:grid;grid-template-columns:minmax(220px,2fr) repeat(2,minmax(160px,1fr));gap:12px;margin:0 0 12px}.ins-headline .ins-card.ins-head-main b{font-size:30px}.ins-headline .ins-prev{font-size:12px;color:var(--mute)}.ins-headline .ins-head-cov{grid-column:1/-1;margin:0;font-size:var(--fs-s)}.ix-repo input{min-width:16ch}
+@media(max-width:860px){.ins-headline{grid-template-columns:repeat(2,minmax(0,1fr))}.ins-headline .ins-head-main{grid-column:1/-1}.ix-repo input{min-height:44px}}
 .ix-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 12px}.ix-bar .ins-scope{margin:0}.ix-coverage{flex-basis:100%;margin:0;font-size:var(--fs-s)}.ix-rule{font-size:var(--fs-s);max-width:90ch}.ins-more{display:inline-flex;gap:2px;align-items:center;margin-left:8px}.ins-more .mute{font-size:var(--fs-s);margin-right:4px}
 /* region:css-insights-tabs: tabs at the top of Insights (no second panel) */
 .ins-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;align-self:stretch}.ins-tabs::-webkit-scrollbar{display:none}
@@ -1627,7 +1629,8 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
 </div>
 <div id="page-success" class="page" hidden>
   <nav class="ins-tabs" id="ins-tabs" aria-label="Insights views"><a href="#insights/success" data-tab="success">Outcomes</a><a href="#insights/usage" data-tab="usage">Usage &amp; cost</a><a href="#insights/history" data-tab="history">History</a></nav>
-  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div><p class="mute ix-coverage" id="ix-coverage" role="status"></p></div>
+  <div class="ix-bar" id="ix-bar" role="group" aria-label="Period and scope"><span class="ix-period"><span class="ins-plabel">Period</span><span class="mrange"><select id="ix-range" aria-label="Period"><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="dates">Dates</option></select><input id="ix-from" type="date" aria-label="From (your time zone)" hidden><input id="ix-to" type="date" aria-label="To, the last day included (your time zone)" hidden></span></span><div class="ins-scope" id="ins-scope-box" data-scope-box><label for="ins-scope">Whose work</label><select id="ins-scope" title="Work leased through this server, or users' own hosts mirrored here"><option value="">All work</option><option value="server">Leased through this server</option><option value="hosts">Users' own hosts</option></select><span class="mute" id="ins-scope-note"></span></div><div class="ins-scope ix-repo" id="ix-repo-box" data-repo-box><label for="ix-repo">Repository</label><input id="ix-repo" type="search" list="ix-repos" placeholder="all repositories" autocomplete="off" spellcheck="false" title="owner/name, or part of it"><datalist id="ix-repos"></datalist><span class="mute">Narrows the headline and PR metrics.</span></div><p class="mute ix-coverage" id="ix-coverage" role="status"></p></div>
+  <section class="ins-headline" id="ins-headline" aria-label="Headline" data-headline></section>
   <div id="ix-success" class="ix-body"><div class="state">Loading…</div></div>
   <section class="ins-overview" id="ins-overview" aria-label="Outcomes of dispatched tasks">
     <p class="mute" id="ins-period" hidden></p>
@@ -5533,6 +5536,8 @@ const IX_VIEWS=['success','usage'],IX={data:null,err:'',status:0,req:0,key:'',at
   // Usage & cost: by user, project, tool and model.
   IX_USAGE_GROUPS=[IX_GROUPS[0],IX_GROUPS[2],['by_tool','tool','By tool','Tool'],IX_GROUPS[1]];
 function ixKey(){const v=$('ix-range').value;return (v==='dates'?v+':'+$('ix-from').value+':'+$('ix-to').value:v)+'|'+insScope()}
+// ixRepo: the Repository filter, sent to /api/metrics as repo= (the headline and PR metrics) and kept in the address.
+function ixRepo(){return $('ix-repo').value.trim()}
 // ixDates: Dates shows the From and To fields; To is the last day included, so until is the day after.
 function ixDates(){const on=$('ix-range').value==='dates';$('ix-from').hidden=!on;$('ix-to').hidden=!on;return on}
 function ixPeriod(){const range=$('ix-range').value,dates=ixDates(),from=$('ix-from').value,to=$('ix-to').value,invalid=dates&&!!from&&!!to&&from>to;
@@ -5540,18 +5545,21 @@ function ixPeriod(){const range=$('ix-range').value,dates=ixDates(),from=$('ix-f
   if(dates&&!from)return {err:'Choose a start date.'};if(invalid)return {err:'The start date is after the end date.'};
   const q=new URLSearchParams({since:dates?from:range}),pr=dates?new URLSearchParams({from}):new URLSearchParams(q);
   if(dates&&to){pr.set('to',to);const d=new Date(to+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);q.set('until',d.toISOString().slice(0,10))}
+  if(ixRepo())pr.set('repo',ixRepo());
   if(insScope())q.set('scope',insScope());return {q,pr}}
 // ixRead: the period from the address. A span the choices no longer offer (28d or 90d from an
 // older link) is added as a choice of its own while it is the period, so the link still opens it.
-function ixRead(r){const p=r.params||new URLSearchParams(),v=p.get('range'),sel=$('ix-range');if(!v)return;
+function ixRead(r){const p=r.params||new URLSearchParams(),v=p.get('range'),sel=$('ix-range');if(p.has('repo')||v)$('ix-repo').value=(p.get('repo')||'').trim();if(!v)return;
   if(![...sel.options].some(o=>o.value===v)){const m=/^([1-9]\d{0,2})d$/.exec(v);if(!m)return;sel.append(el('option',{value:v,'data-ix-legacy':''},m[1]+' days'))}sel.value=v;ixDropLegacy();
   const day=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x:'';$('ix-from').value=day(p.get('from'));$('ix-to').value=day(p.get('to'));ixDates()}
 function ixDropLegacy(){const sel=$('ix-range');for(const o of [...sel.querySelectorAll('option[data-ix-legacy]')])if(o.value!==sel.value)o.remove()}
-function ixSave(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;const p=new URLSearchParams({range:$('ix-range').value});if(ixDates())for(const k of ['from','to'])if($('ix-'+k).value)p.set(k,$('ix-'+k).value);if(insScope())p.set('scope',insScope());routeQuery('insights/'+ROUTE.view,p,true)}
-function ixEnter(r){if(APP.on)return;ixRead(r);rangeSegments('ix-range');const pg=$('page-'+r.view),bar=$('ix-bar');if(bar.parentElement!==pg)$('ix-'+r.view).before(bar);ixUpdate()}
+function ixSave(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;const p=new URLSearchParams({range:$('ix-range').value});if(ixDates())for(const k of ['from','to'])if($('ix-'+k).value)p.set(k,$('ix-'+k).value);if(ixRepo())p.set('repo',ixRepo());if(insScope())p.set('scope',insScope());routeQuery('insights/'+ROUTE.view,p,true)}
+function ixEnter(r){if(APP.on)return;ixRead(r);rangeSegments('ix-range');const pg=$('page-'+r.view),bar=$('ix-bar');if(bar.parentElement!==pg)$('ix-'+r.view).before(bar);
+  // the headline opens Outcomes, under the controls that narrow it; Repository narrows nothing on Usage & cost
+  if(r.view==='success')$('ix-success').before($('ins-headline'));$('ix-repo-box').hidden=r.view!=='success';ixUpdate()}
 function ixUpdate(force=false,snapshot=false){if(APP.on||ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))return;
-  const key=ixKey(),period=ixPeriod(),now=Date.now(),outcomes=ROUTE.view==='success';ixSave();
-  if(outcomes&&(force||INS.key!==key||now-INS.at>=INS_EVERY))loadMetrics(period,key);
+  const key=ixKey(),period=ixPeriod(),now=Date.now(),outcomes=ROUTE.view==='success',mkey=key+'|'+ixRepo();ixSave();
+  if(outcomes&&(force||INS.key!==mkey||now-INS.at>=INS_EVERY))loadMetrics(period,mkey);
   if(force||IX.key!==key||now-IX.at>=INS_EVERY)ixLoad(period,key);else ixDraw();
   if(outcomes&&snapshot&&!period.err)refresh()}
 async function ixLoad({q,err},key){const req=++IX.req;IX.key=key;IX.ask=err||'';
@@ -5680,6 +5688,7 @@ function ixDraw(){if(ROUTE.item!=='insights'||!IX_VIEWS.includes(ROUTE.view))ret
     rules.coverage?el('p',{class:'mute ix-rule'},'Coverage: '+ixSentence(rules.coverage)+'.'):null].filter(Boolean))}
 $('ix-range').addEventListener('change',()=>{ixDropLegacy();rangeSegments('ix-range');ixUpdate(true,true)});
 for(const id of ['ix-from','ix-to'])$(id).addEventListener('change',()=>ixUpdate(true,true));
+$('ix-repo').addEventListener('change',()=>ixUpdate());
 dashPage('insights',{title:'Insights',panel:false,views:['success','usage','history'],viewTitle:{success:'Outcomes',usage:'Usage & cost',history:'History'},
   render(d){runs(d)},
   enter:insightsEnter,
@@ -5986,7 +5995,7 @@ async function loadMetrics({q,pr,err},key){const request=++metricsRequest,sec=$(
     if(r.status===401){if(request===metricsRequest){sec.hidden=true;INS.mErr='needs the token or a login link';insCards()}return}
     if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);
     const m=await r.json();if(request!==metricsRequest)return;
-    INS.m=m;INS.mErr='';insCards();
+    INS.m=m;INS.mErr='';insCards();if(!ixRepo())ixRepos(m);
     sec.hidden=false;$('n-metrics').textContent=metricsNoPRs(m)?'':m.merged;$('m-body').replaceChildren(...metricsBody(m))}
   catch(e){if(request!==metricsRequest)return;INS.mErr=e.message;insCards();INS.at=0;sec.hidden=false;$('m-body').replaceChildren(el('div',{class:'state error'},'Could not load PR metrics: '+e.message))}}
 // ins-scope: all work, the server's own (leased) or members' hosts (mirrored).
@@ -6034,7 +6043,31 @@ function insCauses(t){const n=$('ins-causes-n');n.textContent='';if(!t)return []
 function insCard(key,label,big,note,why,err){const wait=big===undefined,none=big===null,words=String(label).split(' '),last=words.pop();
   // the ⓘ stays on the line of the label's last word
   return el('div',{class:'ins-card','data-card':key},el('span',{class:'ins-label'},words.length?words.join(' ')+' ':'',el('span',{class:'ins-nw'},last,infoTip(HELP[key]))),el('b',{class:wait||none?'ins-none':null},wait?(err?'–':'…'):none?INS_NONE:big),el('span',{class:'ins-note'},wait?(err||'Loading…'):none?why||'':note))}
-function insCards(){const f=INS.f,t=f?f.total||{}:null,m=INS.m,val=(have,pick)=>have?pick():undefined;
+// The Outcomes headline: cost per accepted task with the previous period of the same length
+// beside it, and the first-pass acceptance and intervention rates, from /api/metrics: the
+// computation status --metrics prints, with its coverage. Too little data reads
+// "Not enough data", never 0.
+const INS_NED='Not enough data';
+function insHeadRate(r){return !r||typeof r!=='object'||r.not_enough_data||r.pct===undefined?null:Number(r.pct).toFixed(1)+'%'}
+function insHeadCost(c){return !c||typeof c!=='object'||c.not_enough_data||c.usd_per_task===undefined?null:'~$'+Number(c.usd_per_task).toFixed(2)}
+function insHeadPrev(prev,key,fmt){if(!prev)return 'Previous period: not reported by this server';const v=fmt((prev.outcomes||{})[key]);return 'Previous period: '+(v===null?INS_NED.toLowerCase():v)}
+const INS_HEAD_HELP={cost:'What an accepted task cost in workers, on average: all priced spend of the accepted tasks, failed attempts included, over the accepted tasks with a price.',
+  first_pass:'Accepted tasks a worker finished in one execution, out of the tasks accepted or failed.',
+  intervention:'Decided tasks where a person took over, stopped the worker or wrote to it while it ran. A lower bound: typing in an attached terminal is not recorded.'};
+function insHeadCard(cls,key,label,big,note,prev,rule){return el('div',{class:'ins-card '+cls,'data-headline-card':key},el('span',{class:'ins-label'},label,infoTip(INS_HEAD_HELP[key]+(rule?' Rule: '+ixSentence(rule)+'.':''))),el('b',{class:big===null?'ins-none':null},big===null?INS_NED:big),el('span',{class:'ins-note'},note),el('span',{class:'ins-prev','data-prev':''},prev))}
+function insHeadline(){const h=$('ins-headline'),m=INS.m;
+  if(!m){h.replaceChildren(INS.mErr?el('div',{class:'state error'},'Could not load the headline: '+INS.mErr):el('div',{class:'state'},'Loading…'));return}
+  const o=m.outcomes||{},prev=m.previous&&typeof m.previous==='object'?m.previous:null,co=o.cost_per_accepted_task||{},fp=o.first_pass_acceptance_rate||{},iv=o.human_execution_intervention_rate||{},cov=co.coverage||{},ts=m.tasks||{},n=x=>Number(x)||0;
+  const spend=n(co.n)?'over '+n(co.n)+' priced of '+n(co.of)+' accepted':'no priced spend on '+n(co.of)+' accepted';
+  const day=t=>String(t||'').slice(0,10),pp=prev?' Previous period: '+day(prev.from)+' to '+day(prev.to)+'.':'';
+  h.replaceChildren(
+    insHeadCard('ins-head-main','cost','Cost per accepted task (estimate)',insHeadCost(co),spend,insHeadPrev(prev,'cost_per_accepted_task',insHeadCost),co.rule),
+    insHeadCard('','first_pass','First-pass acceptance rate',insHeadRate(fp),n(fp.n)+' of '+n(fp.of)+' tasks',insHeadPrev(prev,'first_pass_acceptance_rate',insHeadRate),fp.rule),
+    insHeadCard('','intervention','Intervention rate (lower bound)',insHeadRate(iv),n(iv.n)+' of '+n(iv.of)+' tasks',insHeadPrev(prev,'human_execution_intervention_rate',insHeadRate),iv.rule),
+    el('p',{class:'mute ins-head-cov','data-headline-coverage':''},'Coverage: '+n(cov.decided)+' of '+n(cov.all)+' tasks decided'+(cov.pct!==undefined?' ('+Number(cov.pct).toFixed(1)+'%)':'')+' · '+n(ts.all)+' tasks ended '+day(m.from)+' to '+day(m.to)+' · '+n(co.unpriced_or_missing)+' with unpriced or missing usage ('+n(co.left_out)+' left out, '+n(co.floors)+' a floor)'+(m.repo?' · repository '+m.repo:'')+(insScope()?' · not filtered by Whose work':'')+'.'+pp+' The same numbers as '+CLI+' status --metrics.'))}
+// ixRepos: the repositories the PR metrics name, offered as Repository choices.
+function ixRepos(m){const seen=new Set(((((m||{}).workflow||{}).merged_without_review||{}).repos||[]).map(r=>r.repo).filter(Boolean));if(m&&m.repo)seen.add(m.repo);$('ix-repos').replaceChildren(...[...seen].sort().map(r=>el('option',{value:r})))}
+function insCards(){insHeadline();const f=INS.f,t=f?f.total||{}:null,m=INS.m,val=(have,pick)=>have?pick():undefined;
   const fp=t&&t.first_pass,dl=t&&t.delivered,c=t&&t.cost_per_accepted||{},lat=m&&((m.workflow||{}).latency||{}).open_to_merge;
   $('ins-cards').replaceChildren(
     insCard('first_pass','First-pass rate',val(t,()=>insRate(fp)),fp&&fp.pct!==undefined?fp.n+' of '+fp.of+' tasks · one attempt, nobody stepping in'+(fp.unknown?' · '+fp.unknown+' more from a host on an older release, left out':''):'',insWhy(fp),INS.fErr),
