@@ -5914,7 +5914,9 @@ function metricsGroups(m){const ts=m.tasks,o=m.outcomes,wf=m.workflow,ref=m.refe
   const auto=ts.unverified?ts.unverified+' unverified (done, no check, nothing to accept), ':'';
   // Why tasks failed: a check, a cancel or stop, or a passed check never landed.
   const failed=[ts.failed_check_failed?ts.failed_check_failed+' check failed':'',ts.failed_cancelled?ts.failed_cancelled+' cancelled or stopped':'',ts.failed_not_landed?ts.failed_not_landed+' not landed':''].filter(Boolean).join(', ');
-  return [...metricsGroup('Outcomes',ts.all+' tasks: '+ts.accepted+' accepted, '+ts.failed+' failed'+(failed?' ('+failed+')':'')+', '+auto+ts.undecided+' undecided'+(undecided?' ('+undecided+')':''),[
+  // Abandoned (libraos/core#1563): retired as stale with nothing delivered; decided, neither failed nor undecided. Said when any are.
+  const abandoned=Number(ts.abandoned)>0?ts.abandoned+' abandoned (retired as stale), ':'';
+  return [...metricsGroup('Outcomes',ts.all+' tasks: '+ts.accepted+' accepted, '+ts.failed+' failed'+(failed?' ('+failed+')':'')+', '+abandoned+auto+ts.undecided+' undecided'+(undecided?' ('+undecided+')':''),[
       rate(o.autonomous_task_success_rate,'Autonomous success'),
       rate(o.first_pass_acceptance_rate,'First-pass acceptance'),
       rate(o.human_execution_intervention_rate,'Human intervention (lower bound)'),
