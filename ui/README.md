@@ -61,7 +61,7 @@ the task's page, Overview's Running table). A server that sends no presence show
 node it has no presence for is named without one. `testdata/dash_presence_dots.cjs` and
 `testdata/dash_presence_hosts.cjs` check this.
 
-Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
+`npm test` runs the tests side by side, each in its own process (`DASH_UI_JOBS` at once, default up to 8). Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
 
 `testdata/` holds the tests: `dash_ui`, `dash_openpr` and `dash_chat` read the
 document, `dash_dom`, `dash_voice`, `dash_changes`, `dash_checks`, `dash_terminal` and the rest run it in jsdom on desktop and phone,
