@@ -86,6 +86,7 @@ button.stat{background:none;border:0;padding:0;font:inherit;cursor:pointer}butto
 /* each row on one line, its title and reason cut with an ellipsis; the Stale group lines up with the list (dash-review B, M, P) */
 .ov-needs>.ov-need-rows li{flex-wrap:nowrap;min-width:0}.ov-needs>.ov-need-rows li>a{flex:0 1 auto;max-width:65%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-needs>.ov-need-rows li>.tm-why{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-needs>.ov-need-rows li>.host-tag{flex:none}.ov-needs .finished>summary{padding-left:0;padding-right:0}
 @media(max-width:860px){.ov-needs>.ov-need-rows li{flex-wrap:wrap}.ov-needs>.ov-need-rows li>a{max-width:100%}.ov-needs>.ov-need-rows li>.tm-why{flex-basis:100%}}
+.ov-needs>.ov-need-rows li>[data-approval-answer]{white-space:normal;overflow-wrap:anywhere}
 /* region:css-permissions: Team > Permissions (#907) */
 .tm-tabs-more{display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding-left:12px;font-size:var(--fs-s)}.tm-tabs-more>.mute{padding:0 4px}
 .perm-form{border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);padding:12px 14px;margin:12px 0 20px}.perm-form h4{margin:0 0 4px;font-size:var(--fs-m)}.perm-form>p{margin:0 0 8px}
@@ -153,7 +154,7 @@ header>.stats{flex:0 1 auto;margin-left:auto;font-size:var(--fs-s)}header>.stats
 /* the mark's word stays for a screen reader; the state line under the title says it in words */
 .ag-row .tmark{margin-top:2px;gap:0;font-size:0}.ag-row .tmark .tm-g{font-size:12px}
 .ag-text{display:flex;flex-direction:column;min-width:0;flex:1}
-.ag-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ag-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}.ag-title[data-approval-answer]{white-space:normal;overflow-wrap:anywhere}
 .ag-sub,.ag-act{font-size:var(--fs-s);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-act{font-style:italic}
 /* region:task-refs' line: the task id and its issue and PR links, under a card's title */
 .tlead{font-variant-numeric:tabular-nums;font-weight:600}.tw-goal{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
@@ -429,6 +430,7 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 .tw-more{display:none}.tw-panel[hidden]{display:none}
 .tw-panel>details.wlog>summary,.tw-panel>details.tfiles>summary,.tw-panel>details.tterm>summary,.tw-changes details.openpr-changes>summary{display:none}
 .tw-side.iprops{padding:8px 14px 14px}.tw-side .tw-tabs{margin:0 -14px 8px;padding:0 8px}
+.tw-approval-details h5{margin:0}.tw-approval-details p{margin:0 0 6px;font-size:var(--fs-s);overflow-wrap:anywhere}
 .tw-conv{gap:6px}.tw-msg{background:var(--sunk);border-radius:var(--r-m);padding:6px 10px;color:var(--fg)}.tw-msg.tw-me{background:var(--hover);margin-left:24px}.tw-msg b{font-weight:600}.tw-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 .tw-msgbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end;border-top:1px solid var(--line);padding-top:12px;margin-top:8px}.tw-msgbox[hidden]{display:none}.tw-msgbox .field-hint,.tw-msgbox .tw-gone{grid-column:1/-1;margin:0}
 .tw-field{display:grid;gap:4px;font-size:var(--fs-s)}.tw-input{width:100%;resize:vertical;min-height:44px;font:inherit}
@@ -1399,6 +1401,7 @@ select.appnt-input{height:34px;padding-right:28px}
 .app-psec{padding:10px 12px;border-bottom:1px solid var(--o-border);font-size:12px}.app-psec h4{margin:0 0 6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:color-mix(in srgb,var(--o-fg) 70%,transparent)}
 .app-psec dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.app-psec dt{color:var(--o-mfg)}.app-psec dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .app-psec code,.app-cli{font:11px/16px var(--o-mono);color:var(--o-mfg);overflow-wrap:anywhere}.app-cli{display:block;margin-top:4px}
+.app-psec [data-k="approval-chat"]{overflow-wrap:anywhere}
 .app-meter{height:6px;margin:6px 0 4px;border-radius:3px;background:var(--o-muted);overflow:hidden}.app-meter>i{display:block;height:100%;background:var(--o-ok)}
 .app-psec[data-warn] .app-meter>i{background:var(--o-warn)}.app-psec[data-over] .app-meter>i{background:var(--o-red)}
 .app-bwarn{margin:6px 0 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--o-warn) 14%,transparent);color:var(--o-fg);line-height:16px}
@@ -3725,6 +3728,12 @@ function apForeman(x){const ap=bs=>{for(const b of bs)if(b&&b.tagName==='BUTTON'
 // One row of what waits on the user: an inbox item, a pending approval or
 // an issue. The kind is a muted word before the text, the actions on the right.
 function needNorm(x){return x.what==='approval'?{kind:'approval',id:x.ref,approval:x.ref,title:x.title,from:x.from,handoff:x.handoff,about:x.about,age:x.age,read:true,approvalOnly:true,can_answer:x.can_answer,required_role:x.required_role,answer_hint:x.answer_hint,self:x.self===true,spec:x.spec,mine:x.mine,votes:x.votes}:x}
+// Core names the person on a task record as answer_by and on an answered Inbox item as from.
+function approvalChatLabel(x,person){if(!x||x.answer_via!=='chat'||!x.answer_prompt)return '';
+  return x.answer_label||'approved in chat by '+(x.answer_by||person||'the person')+' ('+x.answer_prompt+')'}
+function inboxChatAnswer(x){const label=x.kind==='answered'&&x.approval&&approvalChatLabel(x,x.from);if(!label)return null;
+  const title=x.title||'',prefix=label+': ',request=title===label?'':title.startsWith(prefix)?title.slice(prefix.length):title;
+  return {label,request,title:request?prefix+request:label}}
 // approvalVotesLine: under a project's policy of N approvers, k of N approvals that count now (the gate's own
 // count), who voted, and who cannot vote because self approval is off (#855). Nothing for an ungoverned approval.
 function approvalVotesLine(v,cls){if(!v||!v.needed)return null;const vs=v.voters||[],who=vs.map(x=>x.voter+(x.decision!=='approve'?' ('+x.decision+')':x.counts===false?' (does not count: '+(x.why_not||'not an approver')+')':''));
@@ -3793,12 +3802,12 @@ function workerReport(x){const t=String(x&&x.report_note||'').trim();if(!t)retur
 function needRow(x,extra,onCard){
   if(x.what==='issue')return el('div',{class:'krow'},el('span',{class:'why'},el('span',{class:'k'},'Issue '),el('a',{href:ghHref(x.ref,'issue'),target:'_blank',rel:'noopener'},x.ref),' ',x.title),el('span',{},x.age+' ago, reply on GitHub'));
   x=needNorm(x);const acts=needActs(x,extra);
-  const failed=x.kind==='failed',fstop=foremanStop(x),text=(failed||fstop&&x.kind==='stopped')&&x.failure?capFirst(plainText(words(x.failure))):cardTitle(words(x.title));
+  const chat=inboxChatAnswer(x),failed=x.kind==='failed',fstop=foremanStop(x),text=chat?chat.label:(failed||fstop&&x.kind==='stopped')&&x.failure?capFirst(plainText(words(x.failure))):cardTitle(words(x.title));
   const kind=fstop?foremanTag(x)[0].toLowerCase()+(x.kind==='stopped'?':':''):x.kind==='blocked'?'worker blocked':failed?'Could not finish:':x.kind==='spec'?'spec approval':x.kind==='validator'?'validator waiting':x.kind==='linked_done'?'linked work finished':x.kind==='improve'?'proposal':x.kind==='review'?'ready for review':x.kind==='result'?'report ready':x.kind==='stale'?'expired':x.kind==='approval'?'approval':'answered';
-  const path=x.transcript||x.log,from=x.from?[x.kind==='answered'?'by ':'from ',sessLink(x.from)]:null;
-  // On a card the card says when; the row says who. A failure's reason is said in full, never cut.
+  const from=x.from&&!chat?[x.kind==='answered'?'by ':'from ',sessLink(x.from)]:null;
+  // On a card the card says when. Keep failures and approval labels whole.
   const age=onCard?'':x.age;
-  return el('div',{class:'krow'+(x.read?'':' unread')},el('span',{class:'why'+(failed?' full':''),title:failed?'':x.title},el('span',{class:'k'},kind+' '),text),
+  return el('div',{class:'krow'+(x.read?'':' unread')},el('span',{class:'why'+(failed||chat?' full':''),title:failed?'':chat?chat.title:x.title},el('span',{class:'k'},kind+' '),text),
     from||age?el('span',{},from,age?' '+age+' ago':''):null,x.approvalOnly?approvalVotesLine(x.votes,'mute'):null,acts.length?el('div',{class:'kact'},acts):null,fstop?foremanCardDetail(x):failed?failureDetail(x,true):failureDetail(x))}
 function needItems(d){
   const open=new Map((d.handoff_list||[]).map(h=>[h.id,h])),done=new Set((d.done||[]).filter(x=>x.what==='handoff').map(x=>x.ref));
@@ -3843,7 +3852,8 @@ function attentionGroups(scope,stale,others){
   return groups;
 }
 function attentionOtherNeeds(others){return new Map([...others].map(([owner,rows])=>[owner,rows.filter(h=>h.attention_status)]))}
-function attentionInboxLink(x){return el('a',{class:'ag-row',href:inboxHref('needs',inboxKey(x))},el('span',{class:'ag-title'},cardTitle(x.title||x.ref||x.id)))}
+function attentionInboxLink(x){const chat=inboxChatAnswer(x);return el('a',{class:'ag-row',href:inboxHref('needs',inboxKey(x))},
+  el('span',{class:'ag-title','data-approval-answer':chat?'':null},chat?chat.label:cardTitle(x.title||x.ref||x.id)))}
 // inboxSets is what the page and its badge both read, so they cannot disagree. A spec
 // waiting for an answer arrives twice, as its approval and as its inbox row, and is one
 // row here. Expired items keep to their own filter: a backlog of old offers must not push
@@ -3887,19 +3897,19 @@ function inboxTitle(x){if(x.what==='issue')return x.title;x=needNorm(x);if(x.kin
 // inboxHandoff: the open (or today's done) handoff an Inbox item is about, for its title and its refs.
 function inboxHandoff(x){const id=x&&x.handoff,d=lastDash||{};return id?(d.handoff_list||[]).find(y=>y.id===id)||(x=>x?{...x,id}:null)((d.done||[]).find(y=>y.what==='handoff'&&y.ref===id)):null}
 // inboxHead: an Inbox row's title line, its task's number first (region:task-refs' taskHead).
-function inboxHead(raw,full){if(raw.what==='issue')return [el('span',{class:'tlead'},shortRef(raw.ref)),' · ',cardTitle(full)];const x=needNorm(raw),h=inboxHandoff(x);
-  return x.handoff?taskHead({...(h||{}),id:x.handoff,goal:(h&&h.goal)||x.goal},cardTitle(full)):[cardTitle(full)]}
+function inboxHead(raw,title){if(raw.what==='issue')return [el('span',{class:'tlead'},shortRef(raw.ref)),' · ',title];const x=needNorm(raw),h=inboxHandoff(x);
+  return x.handoff?taskHead({...(h||{}),id:x.handoff,goal:(h&&h.goal)||x.goal},title):[title]}
 // inboxRefs: an Inbox item's line: its task's id, issues and PRs (an issue item has its own ref already).
 function inboxRefs(raw,cls){if(raw.what==='issue')return null;const x=needNorm(raw),h=inboxHandoff(x);if(!x.handoff)return x.prs&&x.prs.length?taskRefs([],x.prs,[],cls):null;
   return taskRefs([x.handoff],[...refList(h&&h.prs),...refList(x.prs)],h?(h.issues&&h.issues.length?h.issues:h.issue):[],cls)}
 function inboxRow(raw){
-  const key=inboxKey(raw),tag=inboxTag(raw),full=inboxTitle(raw),x=raw.what==='issue'?raw:needNorm(raw),on=key===inboxSel,h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff);
+  const key=inboxKey(raw),tag=inboxTag(raw),x=raw.what==='issue'?raw:needNorm(raw),chat=inboxChatAnswer(x),full=chat?chat.title:inboxTitle(raw),on=key===inboxSel,h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff);
   return el('article',{class:'ib-row'+(raw.what!=='issue'&&!x.read?' unread':'')+(on?' on':''),'data-id':key,'data-kind':raw.what!=='issue'&&foremanStop(x)?'foreman-'+x.kind:null},
     el('a',{class:'ib-pick',href:inboxHref(inboxFilter,key),'aria-current':on?'true':null,title:full,onclick:()=>{inboxPicked=true;if(raw.what!=='issue')inboxRead(x)}},
       el('span',{class:'ib-tag '+(tag[1]||'')},tag[0]),
       el('span',{class:'ib-main'},
-        el('span',{class:'ib-title'},raw.what!=='issue'&&inboxUnreadDot(x)?el('span',{class:'ib-dot',role:'img','aria-label':'Unread',title:'Unread'}):null,...inboxHead(raw,full)),
-        el('span',{class:'ib-sub'},raw.what==='issue'?el('span',{},raw.ref):h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):x.from?el('span',{},x.kind==='answered'?'by ':'from ',sessLabel(x.from)):null,raw.what!=='issue'&&foremanStop(x)&&x.branch?el('code',{},x.branch):null,x.age?el('span',{},x.age+' ago'):null))),
+        el('span',{class:'ib-title'},raw.what!=='issue'&&inboxUnreadDot(x)?el('span',{class:'ib-dot',role:'img','aria-label':'Unread',title:'Unread'}):null,...inboxHead(raw,chat?chat.label:cardTitle(full))),
+        el('span',{class:'ib-sub'},raw.what==='issue'?el('span',{},raw.ref):h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):x.from&&!chat?el('span',{},x.kind==='answered'?'by ':'from ',sessLabel(x.from)):null,raw.what!=='issue'&&foremanStop(x)&&x.branch?el('code',{},x.branch):null,x.age?el('span',{},x.age+' ago'):null))),
     inboxRefs(raw,'ib-refs'))}
 // blockedHow: a blocked worker is answered in place (the answer box) or in its
 // session; the terminal command is for people at the host.
@@ -3943,11 +3953,11 @@ function inboxDetail(raw){
   const back=el('a',{class:'ib-back',href:inboxHref(inboxFilter),onclick:()=>{inboxPicked=false}},'← All items');
   if(raw.what==='issue')return [back,el('div',{},el('h3',{},raw.title),el('div',{class:'ib-dsub'},el('span',{},'Issue'),el('span',{},raw.ref),el('span',{},raw.age+' ago'),el('span',{},'reply on '+trackerName(raw.ref)))),
     el('div',{class:'kact'},el('a',{href:ghHref(raw.ref,'issue'),target:'_blank',rel:'noopener'},'Open on '+trackerName(raw.ref)))];
-  const x=needNorm(raw),tag=inboxTag(raw),full=inboxTitle(raw),h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff),goal=h&&h.goal&&words(h.goal)!==full?words(h.goal):'';
-  const head=el('div',{'data-kind':foremanStop(x)?'foreman-'+x.kind:null},el('h3',{},x.kind==='blocked'?'Worker asks: '+cardTitle(x.worker_wait||h&&h.worker_wait||full):cardTitle(full)),
+  const x=needNorm(raw),tag=inboxTag(raw),chat=inboxChatAnswer(x),full=chat?chat.title:inboxTitle(raw),h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff),goal=h&&h.goal&&words(h.goal)!==full?words(h.goal):'';
+  const head=el('div',{'data-kind':foremanStop(x)?'foreman-'+x.kind:null},el('h3',{},chat?chat.label:x.kind==='blocked'?'Worker asks: '+cardTitle(x.worker_wait||h&&h.worker_wait||full):cardTitle(full)),
     el('div',{class:'ib-dsub'},el('span',{class:'ib-tag '+(tag[1]||'')},tag[0]),goal?el('span',{},cardTitle(goal)):null,h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):null,
-      x.from?el('span',{},x.kind==='answered'?'by ':'from ',sessLink(x.from)):null,x.age?el('span',{},x.age+' ago'):null),inboxRefs(raw,'ib-drefs'));
-  const ask=x.kind==='blocked'?[el('div',{class:'ib-msg'},x.worker_wait||h&&h.worker_wait||'The worker ended its turn and is waiting for a reply.'),workerReport(x)]:
+      x.from&&!chat?el('span',{},x.kind==='answered'?'by ':'from ',sessLink(x.from)):null,x.age?el('span',{},x.age+' ago'):null),inboxRefs(raw,'ib-drefs'));
+  const ask=chat?[chat.request?el('div',{class:'ib-msg'},chat.request):null]:x.kind==='blocked'?[el('div',{class:'ib-msg'},x.worker_wait||h&&h.worker_wait||'The worker ended its turn and is waiting for a reply.'),workerReport(x)]:
     foremanStop(x)?foremanFacts(x):
     x.approvalOnly||x.kind==='spec'?[el('div',{class:'ib-msg'},x.title),inboxReleases(x),approvalVotesLine(x.votes)]:
     x.kind==='lesson'&&x.lesson?[lessonFacts(x)]:
@@ -4218,8 +4228,9 @@ function issueItems(d,unfiltered){
       node:card({status:statusOf(x),title:x.title||x.ref,link:itemHash(x.ref),ref:x.ref,age:x.age,
         meta:[el('span',{},x.state==='MERGED'?'merged':x.state?'closed':'open pull request'),n?wkLink(x.ref,n+' handoff'+(n>1?'s':'')):null,acts.length?el('span',{class:'kact'},acts):null]})})}
   const standalone=attention?[...attention.needs.values()].filter(e=>!e.h).map(e=>e.notice):rows.get('')||[];
-  for(const x of standalone)items.push({kind:'need',project:x.what==='issue'?prProject(x.ref):projectOf(x),status:'needs',attention:!!attention,src:x,mine:!!x.mine,worker:false,issues:x.what==='issue'?[x.ref]:null,
-    node:card({status:'needs',title:x.what==='issue'?x.ref:x.title,href:x.what==='issue'?ghHref(x.ref,'issue'):attention?inboxHref('needs',inboxKey(x)):null,meta:[x.from?whoLink(x.from):null],age:x.what==='issue'?null:x.age,rows:[needRow(x,null,true)]})});
+  for(const x of standalone){const chat=inboxChatAnswer(x);
+    items.push({kind:'need',project:x.what==='issue'?prProject(x.ref):projectOf(x),status:'needs',attention:!!attention,src:x,mine:!!x.mine,worker:false,issues:x.what==='issue'?[x.ref]:null,
+      node:card({status:'needs',title:chat&&chat.request?cardTitle(chat.request):x.what==='issue'?x.ref:x.title,href:x.what==='issue'?ghHref(x.ref,'issue'):attention?inboxHref('needs',inboxKey(x)):null,meta:[x.from&&!chat?whoLink(x.from):null],age:x.what==='issue'?null:x.age,rows:[needRow(x,null,true)]})})}
   // A session working with no handoff listed is still work in progress.
   for(const s of (filt?[]:d.sessions||[]).filter(s=>s.host_state==='busy'&&!isDash(s)&&!items.some(i=>i.sid===s.id)))
     items.push({kind:'session',project:projKey(s.cwd),status:'progress',sid:s.id,src:s,mine:user?s.user===user:false,worker:false,
@@ -4930,6 +4941,7 @@ function drawDetail(){const box=$('issue-detail');if(!DET.ref){box.replaceChildr
           twPanel('details',side,
             el('div',{class:'sec'},'Properties'),el('div',{class:'props'},...props),
             sel&&sel.env?el('div',{class:'kmeta'},workerEnvLine(sel.env)):null,
+            side==='details'&&(hid||focus.id)?twApprovalDetails(hid||focus.id):null,
             el('div',{class:'sec'},'Pull requests',el('span',{class:'n'},prs.length)),
             prs.length?prs.map(p=>el('div',{class:'ipr'},el('a',{href:ghHref(p.ref,'PR'),target:'_blank',rel:'noopener'},'#'+p.ref.split('#')[1]+(p.title?' '+p.title:'')),el('div',{class:'kmeta'},p.state==='OPEN'&&p.draft?'draft':(p.state||'not synced yet').toLowerCase()),p.state==='OPEN'?el('div',{class:'kact'},prActions(dash,{...p,state:''})):null,p.state==='OPEN'&&prDisabledReason(dash,p)?el('div',{class:'inote'},prDisabledReason(dash,p)):null)):el('div',{class:'mute'},'None linked.'),
             tree.length>1?[el('div',{class:'sec'},'Handoffs',el('span',{class:'n'},tree.length)),el('ul',{class:'tw-kids'},tree.map(x=>el('li',{style:x.depth?'margin-left:'+Math.min(x.depth,4)*12+'px':null},wkLink(x.id),' ',x.goal||'')))]:null,
@@ -5032,14 +5044,14 @@ function homeModel(d,f){f=f||{by:homeBy(d),project:HOME.project};const live=home
   for(const i of items){if(f.by&&i.by!==f.by||f.project&&i.project!==f.project)continue;const g=homeGroupOf(i);if(g==='needs'&&d.attention_version&&!i.attention)continue;if(g)groups[g].push(i);else if(i.status==='todo')todo++}
   return {groups,todo,people:[...people].sort(projOrder),sources:[...sources].sort(projOrder),projects:[...projects].sort(projOrder)}}
 // homeRowOf: a row's title, where it opens and its age, whatever kind of item it is.
-function homeRowOf(i,app){const x=i.src||{};let id='',title='',href='',age='';
+function homeRowOf(i,app){const x=i.src||{},chat=inboxChatAnswer(x);let id='',title='',href='',age='';
   switch(i.kind){case 'handoff':id=x.id;title=x.title||x.goal;href=itemHash(x.issue,x.id);age=x.updated_ago;break;
     case 'done':id=x.ref;title=x.title;href=itemHash(x.issue,x.ref);age=x.age;break;
     case 'pr':title=x.title||x.ref;href=app?ghHref(x.ref,'PR'):itemHash(x.ref);age=x.age;break;
     case 'issue':title=x.title||x.ref;href=itemHash(x.ref);age=x.updated_ago;break;
     case 'session':title=x.task||shortPath(x.cwd);href=app?'':'#team/session/'+encodeURIComponent(x.id);age=x.seen_ago;break;
     default:title=x.what==='issue'?x.ref:x.title;href=x.what==='issue'?ghHref(x.ref,'issue'):app?'':i.attention?inboxHref('needs',inboxKey(x)):'#inbox';age=x.what==='issue'?'':x.age}
-  title=String(title||x.ref||'');return {id:id||'',title:cardTitle(title),full:title,href,age:age||''}}
+  title=String(title||x.ref||'');return {id:id||'',title:chat?chat.label:cardTitle(title),full:chat?chat.title:title,href,age:age||''}}
 function homeRow(i,app){const r=homeRowOf(i,app),ext=/^https:/.test(r.href),t=app&&r.id&&APPS.model&&APPS.model.byId.get(r.id);
   const open=t?el('button',{type:'button',class:'home-open linkish','data-task-id':r.id,title:r.full,onclick:()=>appTaskOpen(r.id)},r.title)
     :r.href?el('a',{class:'home-open',href:r.href,title:r.full,target:ext?'_blank':null,rel:ext?'noopener':null},r.title):el('span',{class:'home-open',title:r.full},r.title);
@@ -5247,8 +5259,10 @@ function ovAttention(d){const {needs,stale,others}=attentionModel(d);
   return el('section',{class:'ov-needs','aria-labelledby':'ov-needs-h','data-ov-needs':''},
     el('div',{class:'ov-shead'},el('h3',{id:'ov-needs-h'},'Needs attention'),el('span',{class:'n','data-ov-need':'attention'},String(needs.size))),
     needs.size?el('ul',{class:'ov-need-rows'},[...needs].slice(0,OV_NEEDS_CAP).map(([id,{h,status,notice}])=>{
-      const title=h?[h.title,h.goal].filter(Boolean).join('\n')||id:notice.title||notice.ref||notice.id,href=h?itemHash(null,id):inboxHref('needs',inboxKey(notice)),refs=h?handoffRefs(h):notice.handoff?taskRefs([notice.handoff],notice.prs):null;
-      return el('li',{'data-ov-need-row':id,class:refs?'has-refs':null},el('a',{href,title},...(h?taskHead(h):[cardTitle(title)])),el('span',{class:'tm-why'},notice&&h?notice.title:h?STATUS[status]:''),hostTag(h),refs);
+      const chat=notice&&inboxChatAnswer(notice),title=h?[h.title,h.goal].filter(Boolean).join('\n')||id:chat?chat.title:notice.title||notice.ref||notice.id,
+        href=h?itemHash(null,id):inboxHref('needs',inboxKey(notice)),refs=h?handoffRefs(h):notice.handoff?taskRefs([notice.handoff],notice.prs):null;
+      return el('li',{'data-ov-need-row':id,class:refs?'has-refs':null},el('a',{href,title,'data-approval-answer':chat&&!h?'':null},h?taskHead(h):chat?chat.label:cardTitle(title)),
+        el('span',{class:'tm-why','data-approval-answer':chat&&h?'':null},notice&&h?(chat?chat.label:notice.title):h?STATUS[status]:''),hostTag(h),refs);
     })):el('p',{class:'mute','data-ov-need-empty':''},'Nothing needs attention.'),
     needs.size>OV_NEEDS_CAP?el('a',{class:'ov-more',href:'#issues?view=needs','data-ov-need-all':''},'All that needs attention in Tasks'):null,
     ...attentionGroups('overview',stale,attentionOtherNeeds(others)));
@@ -8127,6 +8141,20 @@ function awChecks(hid,load){const box=awSec('checks');if(load)delete CHECKS[hid]
 const AW_DET={};
 function awDetailLoad(hid){const c=AW_DET[hid]||(AW_DET[hid]={});if(c.loading)return c.loading;
   c.loading=fetch('/api/taskdetail?id='+encodeURIComponent(hid),{cache:'no-store',headers:auth()}).then(async r=>{if(r.status===401)dropToken();if(r.status===404)throw new Error('You cannot see this task, or it is gone.');if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);c.data=await r.json();c.error=''}).catch(e=>{c.error=errorText(e)}).then(()=>{c.at=Date.now();c.loading=null;return c});return c.loading}
+function approvalDetailSections(d,app){if(!d)return [];
+  const section=(key,title,rows)=>rows.length?el('section',{class:app?'app-psec':'tw-approval-details','data-sec':key},app?el('h4',{},title):el('h5',{class:'sec'},title),rows):null;
+  const row=(kind,attrs,...kids)=>el('p',{class:app?'app-note':null,'data-k':kind,...attrs},...kids);
+  // Core's preformatted lines cover decisions by the worker and approvals that lapsed (#948).
+  const closed=(d.approval_lines||[]).map(line=>row('approval-record',{},line));
+  const chat=[];
+  for(const r of d.approval_records||[]){const label=approvalChatLabel(r);if(label)chat.push(row('approval-chat',{'data-approval':r.approval||null,'data-prompt':r.answer_prompt},
+    r.approval?[el('code',{},r.approval),' ']:null,label))}
+  return [section('approvals','Approvals closed without an answer',closed),section('approvals-chat','Approved in chat',chat)].filter(Boolean)}
+function twApprovalDetails(hid){const box=el('div',{}),c=AW_DET[hid];
+  const fill=c=>box.replaceChildren(...approvalDetailSections(c&&c.data,false));
+  fill(c);
+  if(!c||c.loading||Date.now()-c.at>=15000)awDetailLoad(hid).then(next=>{if(box.isConnected)fill(next)});
+  return box}
 const AW_OUTCOME={open:'Open',auto_completed:'Delivered on its own',accepted:'Delivered',not_delivered:'Not delivered',failed:'Failed',false_accept:'Wrongly accepted',not_counted:'Not judged',incomplete:'Delivery incomplete'};
 // region:remaining (libraos/engine#106): a task whose worker named work it did not do (handoff done --remaining)
 // keeps its check result as it is, but its delivery reads incomplete, never Delivered: the check and the delivery
@@ -8158,18 +8186,11 @@ function awDetails(hid,load){const box=awSec('details');
         b.over?el('p',{class:'app-bwarn',role:'alert','data-k':'budget-over'},'At its cap: the watchdog stops the worker. Raise the '+(b.user_cap?'cap':'budget')+' to go on.'):b.warn?el('p',{class:'app-bwarn',role:'alert','data-k':'budget-warn'},'Past '+Math.round((b.warn_at||0.85)*100)+'% of its budget: the worker has been told to commit its best working state and finish.'):null,
         b.error?el('p',{class:'app-note'},b.error):null,code(b.raise,'Raise it from a terminal'));
     const delivery=el('section',{class:'app-psec','data-sec':'delivery'},h4('Delivery',report,'Delivery figures in a terminal'),el('span',{class:'app-verdict','data-outcome':dl.outcome||''},dl.label),el('p',{style:'margin:6px 0 0'},dl.reason||''),code(report));
-    // Approvals its worker decided itself or left to lapse (#948): the same lines handoff wait prints.
-    const apr=(d.approval_lines||[]).length?el('section',{class:'app-psec','data-sec':'approvals'},el('h4',{},'Approvals closed without an answer'),...d.approval_lines.map(l=>el('p',{class:'app-note','data-k':'approval-record'},l))):null;
-    // Approvals the person gave by typing yes in an agent conversation (libraos/core#1580): the server's own
-    // label, "approved in chat by PERSON (prm-...)", naming the typed prompt that proves it.
-    const chat=(d.approval_records||[]).filter(r=>r&&r.answer_via==='chat'&&r.answer_prompt),
-      aprChat=chat.length?el('section',{class:'app-psec','data-sec':'approvals-chat'},el('h4',{},'Approved in chat'),...chat.map(r=>el('p',{class:'app-note','data-k':'approval-chat','data-approval':r.approval||null,'data-prompt':r.answer_prompt},
-        el('code',{},r.approval||''),' ',r.answer_label||('approved in chat by '+(r.answer_by||'the person')+' ('+r.answer_prompt+')')))):null;
     // Retired as stale (libraos/core#1563): when, what it read before, and Restore where the snapshot allows it.
     const sr=d.stale_retired,sh=h&&h.stale_retired?h:null,stale=sr?el('section',{class:'app-psec','data-sec':'stale'},h4('Retired as stale',sr.restore&&sr.restore.command,'Restore it in a terminal'),
       el('p',{class:'app-note','data-k':'stale-retired'},'Finished, not delivered and unchanged'+(sr.since?' until '+String(sr.since).slice(0,10):'')+', so it was retired: counted as abandoned, nothing deleted. A new commit or pull request change restores it too.'),
       !AW.ro&&restorable(sh)?el('div',{style:'margin-top:8px','data-app-write':''},el('button',{class:'app-btn','data-write':true,'data-restore':hid,onclick:()=>restoreTask(sh)},'Restore')):null,code(sr.restore&&sr.restore.command)):null;
-    box.replaceChildren(agent,budget,delivery,...(stale?[stale]:[]),...(apr?[apr]:[]),...(aprChat?[aprChat]:[]))};
+    box.replaceChildren(agent,budget,delivery,stale,...approvalDetailSections(d,true))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser
@@ -8230,7 +8251,7 @@ function apLesson(x){if(lessonCan()){const acts=lessonActs(x);for(const b of act
 // apNeedRow: one item that waits on a person, its kind and full text (never cut: an approval is read
 // whole before anyone answers it), who and when, and what can be done here. open is the attribute that
 // opens its task: the panel's data-ap-open, or data-open-task on the app's Inbox page.
-function apNeedRow(x,inTask,open){const failed=x.kind==='failed'||x.kind==='stopped'&&foremanStop(x),text=failed&&x.failure?capFirst(plainText(words(x.failure))):words(x.title||'');
+function apNeedRow(x,inTask,open){const chat=inboxChatAnswer(x),failed=x.kind==='failed'||x.kind==='stopped'&&foremanStop(x),text=chat?chat.title:failed&&x.failure?capFirst(plainText(words(x.failure))):words(x.title||'');
   const {acts,notes}=foremanStop(x)?apForeman(x):x.approvalOnly||x.kind==='spec'&&x.approval?apAnswer(x):x.kind==='lesson'&&x.lesson?apLesson(x):{acts:[],notes:[]};
   if(x.kind==='question'&&x.handoff&&!foremanStop(x)&&!pageMay('handoff_answer'))notes.push(apWhere('question','The app does not answer a worker’s question. Answer it at your own terminal:',[CLI+' handoff answer '+x.handoff+' --text "..."']));
   if(x.what==='issue')acts.push(el('a',{href:ghHref(x.ref,'issue'),target:'_blank',rel:'noopener'},'Open issue'));
@@ -8238,7 +8259,7 @@ function apNeedRow(x,inTask,open){const failed=x.kind==='failed'||x.kind==='stop
   const h=!inTask&&open&&x.handoff&&lastDash&&[...(lastDash.handoff_list||[]),...(lastDash.done||[]).filter(y=>y.what==='handoff').map(y=>({...y,id:y.ref}))].find(y=>y.id===x.handoff),about=h&&(h.title||h.goal);
   return el('div',{class:'ap-need','data-kind':x.approvalOnly?'approval':foremanStop(x)?'foreman-'+x.kind:x.kind||'','data-id':x.approval||x.id||null},el('div',{class:'ap-ntext'},el('b',{},apKind(x)),' ',text),
     about&&about!==x.title?el('div',{class:'ap-mute ap-about'},'Task: '+about):null,
-    x.age?el('div',{class:'ap-mute'},(x.from&&!inTask?'from '+sessLabel(x.from)+' · ':'')+x.age+' ago'):null,x.approvalOnly?approvalVotesLine(x.votes,'ap-mute'):null,acts.length?el('div',{class:'ap-acts'},acts):null,...notes)}
+    x.age?el('div',{class:'ap-mute'},(x.from&&!inTask&&!chat?'from '+sessLabel(x.from)+' · ':'')+x.age+' ago'):null,x.approvalOnly?approvalVotesLine(x.votes,'ap-mute'):null,acts.length?el('div',{class:'ap-acts'},acts):null,...notes)}
 function apInbox(d,md){const box=$('ap-inbox'),xs=apNeeds(d).filter(x=>!AP.hid||x.handoff!==AP.hid);box.hidden=!xs.length;if(!xs.length){box.replaceChildren();return}
   const count=d.attention_version?new Set(xs.map(x=>x.handoff||inboxKey(x))).size:xs.length;
   box.replaceChildren(el('h2',{class:'ap-h'},'Needs you',el('span',{class:'ap-count'},String(count))),...xs.map(x=>apNeedRow(x,false)))}
