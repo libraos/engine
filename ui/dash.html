@@ -318,7 +318,9 @@ a.tm-row:hover{background:var(--hover);text-decoration:none}a.tm-row:focus-visib
 .agent:hover{background:var(--hover)}.agent.selected{background:var(--sel)}
 .agent .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.agent .sub{font-size:12px;color:var(--mute);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
-.dot.busy{background:var(--accent);animation:pulse 1.6s infinite}.dot.idle{background:var(--green)}.dot.stale{background:var(--amber)}.dot.left{background:transparent;border:1px solid var(--faint)}.dot.unknown{background:var(--faint)}
+.dot.busy{background:var(--accent);animation:pulse 1.6s infinite}.dot.idle{background:var(--green)}.dot.stale{background:var(--amber)}.dot.left{background:transparent;border:1px solid var(--faint)}.dot.unknown{background:var(--faint)}.dot.offline{background:var(--faint)}
+.presence{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.host-on{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.host-on .host-tag{margin-left:0}.host-on .presence{font-size:11px;color:var(--mute)}
+details.tm-person>summary{list-style:none;cursor:pointer;flex-wrap:wrap}details.tm-person>summary::-webkit-details-marker{display:none}details.tm-person>summary::before{content:'\25B8';color:var(--mute);font-size:11px}details.tm-person[open]>summary::before{content:'\25BE'}details.tm-person>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.tm-person-presence{display:inline-flex;align-items:center;gap:6px}.tm-user-devlist>span{display:block}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}60%{box-shadow:0 0 0 5px transparent}}
 .tool{font-size:12px;color:var(--mute)}
 .leftrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}.leftrow .x{padding:2px 7px;color:var(--mute);border:0;background:none}.leftall{margin:4px 12px 8px}
@@ -2452,7 +2454,9 @@ function agentsDetail(r){const h=r.h,n=r.needs&&r.needs[0],l=r.live,noq=!!(h&&h.
   if(l)return l.key==='working'?'':l.key==='wait'?(h&&h.worker_wait?'worker asks: '+h.worker_wait:'worker blocked'):l.text;
   return noq?'worker waits, sent no question':h&&h.state==='blocked'?'on another task':''}
 // hostTag names the member host a mirrored handoff (#848) came from.
-function hostTag(x){return x&&x.origin==='host'&&x.host?el('span',{class:'host-tag',title:'Mirrored from host '+x.host+(x.mirror&&x.mirror.person?' ('+x.mirror.person+')':'')+'; read only here'},'on '+x.host):null}
+// Beside it, the node's presence (libraos/core#1567): its dot and the label, never the colour alone.
+function hostTag(x){if(!(x&&x.origin==='host'&&x.host))return null;const p=x.mirror&&x.mirror.person,m=hostMark(p,x.host);
+  const tag=el('span',{class:'host-tag',title:'Mirrored from host '+x.host+(p?' ('+p+')':'')+'; read only here'},'on '+x.host);return m?el('span',{class:'host-on','data-host-on':x.host},tag,m):tag}
 function agentsRow(r){const h=r.h,run=h&&(h.attempts||[]).filter(a=>a.running).pop(),sid=r.who||'',act=TEAM.activity&&TEAM.activity[sid],agent=h?toolName(h.worker||toolOf(sid))||(h.state==='offered'?'Unassigned':sessLabel(sid)):toolName(r.session.tool)||'Agent',
     sub=[agent,agentsState(r),run&&run.minutes!==undefined?fmtMin(run.minutes):'',run&&run.usd!==undefined?'$'+run.usd.toFixed(2):''].filter(Boolean).join(' · '),
     tip=[r.full,[modelName(act&&act.model||run&&run.model||''),r.session&&r.session.user||h&&h.claimer_user||''].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
@@ -2512,7 +2516,7 @@ function capacityTiles(c){if(!c||!c.workers||!c.checks)return [];const w=c.worke
    at a person's terminal: the page shows the command. The owner's Invite a node
    (libraos/core#852, /api/settings node_invite) creates a new person's join link, shown
    once with the node's join command; it issues no ticket. */
-const NODES={data:null,err:'',at:0,req:0,serverVersion:null,copies:[],okAt:0,user:null};
+const NODES={data:null,err:'',at:0,req:0,serverVersion:null,copies:[],hosts:[],okAt:0,user:null};
 const DEVICES={data:null,err:'',scope:'',missing:false,at:0,req:0,okAt:0,user:null};
 const QUEUE={data:null,err:'',missing:false,at:0,req:0,okAt:0,user:null};
 /* A polled feed's freshness (libraos/core#904): okAt is the last good read and
@@ -2531,8 +2535,8 @@ function feedStale(F,key,retry){if(!feedIsStale(F))return null;const at=new Date
 function nodesTabShown(){return ROUTE.item==='team'&&teamTab()==='nodes'}
 function nodesLoad(){const req=++NODES.req;NODES.at=Date.now();
   fetch('/api/nodes',{cache:'no-store',headers:auth()}).then(r=>{if(!r.ok)throw httpErr(r);return r.json()})
-    .then(j=>{if(req!==NODES.req)return;NODES.data=Array.isArray(j&&j.nodes)?j.nodes:[];NODES.serverVersion=j&&typeof j.server_version==='string'&&j.server_version?j.server_version:null;NODES.copies=Array.isArray(j&&j.mirror_copies)?j.mirror_copies:[];feedOk(NODES)},e=>{if(req!==NODES.req)return;feedFail(NODES,e)})
-    .then(()=>{if(req!==NODES.req)return;nodesAccount();if(nodesTabShown())teamDraw()})}
+    .then(j=>{if(req!==NODES.req)return;NODES.data=Array.isArray(j&&j.nodes)?j.nodes:[];NODES.serverVersion=j&&typeof j.server_version==='string'&&j.server_version?j.server_version:null;NODES.copies=Array.isArray(j&&j.mirror_copies)?j.mirror_copies:[];NODES.hosts=Array.isArray(j&&j.mirror_hosts)?j.mirror_hosts:[];feedOk(NODES)},e=>{if(req!==NODES.req)return;feedFail(NODES,e)})
+    .then(()=>{if(req!==NODES.req)return;nodesAccount();if(nodesTabShown())teamDraw();else hostPresenceRedraw()})}
 function devicesLoad(){const req=++DEVICES.req;DEVICES.at=Date.now();
   fetch('/api/devices',{cache:'no-store',headers:auth()}).then(r=>{if(r.status===404)return null;if(!r.ok)throw httpErr(r);return r.json()})
     .then(j=>{if(req!==DEVICES.req)return;feedOk(DEVICES);DEVICES.missing=j===null;DEVICES.data=j&&Array.isArray(j.devices)?j.devices:[];DEVICES.scope=j&&typeof j.scope==='string'?j.scope:''},e=>{if(req!==DEVICES.req)return;feedFail(DEVICES,e)})
@@ -2587,7 +2591,51 @@ function queueSection(){feedFresh(QUEUE);if(QUEUE.missing||!QUEUE.data&&!QUEUE.e
   const list=QUEUE.data||[],body=QUEUE.err&&!QUEUE.data?[el('div',{class:'state error',role:'alert'},'Could not load the queue: '+QUEUE.err)]:list.length?list.map(queueRow):[el('div',{class:'empty'},'Nothing is waiting for a node.')];
   const st=feedStale(QUEUE,'queue',queueLoad);
   return [el('section',{'data-queue-group':''},...teamSec('Waiting for a node',list.length,[...(st?[st]:[]),...body]))]}
-function nodesPoll(){feedFresh(NODES);feedFresh(DEVICES);if(nodesTabShown()&&Date.now()-QUEUE.at>8000)queueLoad();if((USER||nodesTabShown())&&Date.now()-NODES.at>8000)nodesLoad();if((USER||nodesTabShown()||teamUsersShown())&&Date.now()-DEVICES.at>8000)devicesLoad();nodesAccount()}
+function nodesPoll(){feedFresh(NODES);feedFresh(DEVICES);if(nodesTabShown()&&Date.now()-QUEUE.at>8000)queueLoad();if((USER||nodesTabShown()||hostTasksShown())&&Date.now()-NODES.at>8000)nodesLoad();if((USER||nodesTabShown()||teamUsersShown())&&Date.now()-DEVICES.at>8000)devicesLoad();nodesAccount()}
+// presenceMark (libraos/core#1567): a person's, device's or node's presence as the server
+// computes it (presence.go: online, not_syncing, offline, never, with presence_label): a
+// green dot online, amber online · not syncing, grey offline · last seen … and never seen,
+// never colour alone: the label is always beside it, and the title has the device's name,
+// its last sync and last mirror. Every time goes through the page's formatter (region:time):
+// "last seen 2h ago" is whenText of last_seen, so it ages between polls, and the title's
+// times are fmtTime's, in the viewer's zone. Nothing for a server that sends no presence (older).
+function presenceMark(x,name){if(!x||typeof x.presence!=='string')return null;const st=x.presence,seen=x.last_seen?whenText(x.last_seen):'';
+  const dot=st==='online'?'idle':st==='not_syncing'?'stale':'offline',
+    label=st==='offline'&&seen?'offline · last seen '+seen:x.presence_label||(st==='online'?'online':st==='not_syncing'?'online · not syncing':st==='never'?'never seen':'offline');
+  const t=(what,v)=>{const f=fmtTime(v,'datetime',true);return f?what+' '+f:''};
+  const title=[name?name:'',x.last_seen?t('last seen',x.last_seen):'never seen',x.last_sync?t('last sync',x.last_sync):'no sync yet',x.mirrored?t('last mirror',x.mirrored):'',x.presence_why||''].filter(Boolean).join(' · ');
+  return el('span',{class:'presence','data-presence':st,title},el('span',{class:'dot '+dot,'aria-hidden':'true'}),el('span',{class:'presence-label'},label))}
+// hostPresence (libraos/core#1567): the presence of the node a task is "on": a mirroring host of
+// GET /api/nodes (mirror_hosts, each with its device's presence fields and last mirror) for person
+// and node, else a node card of that name (a worker leased the task); null when neither says, so
+// no mark is drawn rather than a guess.
+function hostPresence(person,node){if(!node)return null;const hs=(NODES.hosts||[]).filter(h=>h&&h.node===node&&typeof h.presence==='string'),
+    card=(NODES.data||[]).find(x=>x&&x.name===node&&typeof x.presence==='string'&&(!person||!x.person||x.person===person));
+  if(person)return hs.find(x=>x.person===person)||card||null;return card||(hs.length===1?hs[0]:null)}
+// hostMark: hostPresence's dot and label for node, its title naming the node and its device.
+function hostMark(person,node){const x=hostPresence(person,node);return x?presenceMark(x,[node,x.device&&x.device!==node?'device '+x.device:''].filter(Boolean).join(', ')):null}
+// hostTasksShown: the snapshot has a task mirrored from a host or a worker running on another
+// node, whose node a page marks; GET /api/nodes is read for it even with no one signed in.
+function hostTasksShown(){const d=lastDash||{};return (d.handoff_list||[]).some(h=>h&&h.origin==='host')||(d.done||[]).some(h=>h&&h.origin==='host')||((RUNNING.data||{}).running||[]).some(r=>r&&r.where&&r.where!=='local')}
+// hostPresenceRedraw: a page other than Team > Nodes redraws once the hosts' presence changed.
+let HOST_PRESENCE_SIG='';
+function hostPresenceRedraw(){const sig=JSON.stringify((NODES.hosts||[]).map(h=>[h.person,h.node,h.presence,h.presence_label]).concat((NODES.data||[]).map(n=>[n.name,n.presence,n.presence_label])));
+  if(sig===HOST_PRESENCE_SIG)return;HOST_PRESENCE_SIG=sig;if(!lastDash||ROUTE.item==='team'||APP.on)return;const p=PAGES[ROUTE.item];if(p&&p.render)p.render(lastDash);agentsDraw(lastDash)}
+// nodePersonGroup (libraos/core#1567): a person's group on Nodes and devices is an expand: its summary
+// is the person's name, their presence (online when any device is) and how many of their devices
+// are online; expanding it lists each node and device, each with its own dot and label. Your own
+// group, and a person's when they are the only one, start open; a toggle is kept across redraws.
+const NODE_GROUP_OPEN=new Map();
+function nodePersonGroup(key,label,n,kids,on,people){const m=presenceMark(teamMember(key),key),open=NODE_GROUP_OPEN.has(key)?NODE_GROUP_OPEN.get(key):key===USER||people<=1;
+  const d=el('details',{class:'tm-person','data-node-group':key,open,ontoggle:()=>NODE_GROUP_OPEN.set(key,d.open)},
+    el('summary',{class:'tm-sec'},el('h3',{},label),n!==undefined&&n!==null&&n!==''?el('span',{class:'n'},n):null,
+      m?el('span',{class:'tm-person-presence','data-person-presence':key},m):null,on.total?el('span',{class:'tm-why','data-person-online':key},on.online+' of '+on.total+' online'):null),
+    el('div',{class:'tm-rows'},kids));return d}
+// nodeGroupOnline: how many of a group's machines are online, from their own presence: each node card,
+// and each active device not under a node card (nodeDeviceCount's rule: a node and its device are one).
+function nodeGroupOnline(g){const xs=[...g.nodes,...g.devices.filter(v=>v.state!=='revoked'&&!g.nodes.some(n=>v.worker===n.name&&(v.person||'')===(n.person||'')))].filter(x=>typeof x.presence==='string');return {online:xs.filter(x=>x.online===true).length,total:xs.length}}
+// teamMember: a person's row of /api/team's members, for their presence.
+function teamMember(name){return ((TEAM.lists||{}).members||[]).find(m=>m.name===name)||null}
 // nodeState: one word for a node, the first that holds: drained, offline, not
 // accepting server work, busy, not ready (cannot commit), idle.
 function nodeState(n){const word=n.drained?'drained':n.offline?'offline':n.accept_server_work===false?'not accepting':n.state==='busy'?'busy':n.state==='not_ready'?'not ready':'idle';
@@ -2623,7 +2671,7 @@ function nodeDeviceCards(nodes,devices){const linked=new Set(),cards=nodes.slice
 function nodeDeviceCount(nodes,devices){return nodes.length+devices.filter(v=>!nodes.some(n=>v.worker===n.name&&(v.person||'')===(n.person||''))).length}
 function nodeRow(n){const s=nodeState(n),about=[n.kind,(n.tools||[]).join(', '),(n.repos||[]).join(', ')].filter(Boolean).join(' · ');
   const ver=typeof n.version==='string'&&n.version?n.version:'',older=nodeOlder(n,NODES.serverVersion);
-  return el('div',{class:'tm-row','data-node':n.name},el('span',{class:'dot '+s.dot,title:s.word}),el('div',{class:'tm-main'},el('b',{},n.name),nodeAddress(n),about?el('span',{class:'tm-why'},about):null,
+  return el('div',{class:'tm-row','data-node':n.name},el('span',{class:'dot '+s.dot,title:s.word}),el('div',{class:'tm-main'},el('b',{},n.name),presenceMark(n,n.name),nodeAddress(n),about?el('span',{class:'tm-why'},about):null,
       n.drained&&n.leases?el('span',{class:'tm-why','data-draining':''},'draining: '+n.leases+' lease'+(n.leases>1?'s':'')+' still running'):null,
       nodeManage()?null:termCmd(n.drained?'Undrain':'Drain',CLI+' server workers '+(n.drained?'undrain ':'drain ')+n.name)),
     el('span',{class:'tm-figs'},el('span',{class:'tm-fig'},s.word,s.why?el('span',{class:'tm-why'},s.why):null),nodeLoad(n),
@@ -2634,15 +2682,16 @@ function nodeRow(n){const s=nodeState(n),about=[n.kind,(n.tools||[]).join(', '),
 function deviceRow(v){const revoked=v.state==='revoked',seen=v.last_seen?whenText(v.last_seen):'',made=v.created?whenText(v.created):'';
   const about=[(v.kind||'unknown kind')+' device',v.label?v.id:'',v.worker?'worker '+v.worker:''].filter(Boolean).join(' · ');
   return el('div',{class:'tm-row tm-device','data-device':v.id,'data-device-kind':v.kind||'','data-device-state':v.state||''},el('span',{class:'dot '+(revoked?'stale':'idle'),title:revoked?'revoked':'active'}),
-    el('div',{class:'tm-main'},el('b',{},v.label||v.id),nodeAddress(v),el('span',{class:'tm-why'},about),revoked||nodeManage()||deviceOwnRevoke(v)?null:termCmd('Revoke',CLI+' server devices revoke '+v.id)),
+    el('div',{class:'tm-main'},el('b',{},v.label||v.id),revoked?null:presenceMark(v,v.label||v.id),nodeAddress(v),el('span',{class:'tm-why'},about),revoked||nodeManage()||deviceOwnRevoke(v)?null:termCmd('Revoke',CLI+' server devices revoke '+v.id)),
     el('span',{class:'tm-figs'},el('span',{class:'tm-fig'},revoked?'revoked':'active',revoked&&(v.revoked||v.revoked_by)?el('span',{class:'tm-why',title:v.revoked||''},[v.revoked?whenText(v.revoked):'',v.revoked_by?'by '+v.revoked_by:''].filter(Boolean).join(' ')):null),
     el('span',{class:'tm-fig tm-fig-blank'}),el('span',{class:'tm-fig',title:v.created||''},made?'created '+made:'created at an unknown time'),
     el('span',{class:'tm-fig',title:v.last_seen||''},seen?'seen '+seen:'never seen')),el('span',{class:'tm-act'},!revoked&&nodeManage()?deviceRevokeButton(v):deviceOwnRevoke(v)?deviceRevokeOwnButton(v):null))}
-function nodesBody(){feedFresh(NODES);feedFresh(DEVICES);if(!NODES.at)nodesLoad();if(!DEVICES.at)devicesLoad();if(!QUEUE.at)queueLoad();if(NODES.err&&!NODES.data)return [el('div',{class:'state error',role:'alert'},'Could not load nodes: '+NODES.err)];if(!NODES.data)return [el('div',{class:'state'},'Loading…')];
+function nodesBody(){feedFresh(NODES);feedFresh(DEVICES);if(!NODES.at)nodesLoad();if(!TEAM.listsAt)teamLoadLists();if(!DEVICES.at)devicesLoad();if(!QUEUE.at)queueLoad();if(NODES.err&&!NODES.data)return [el('div',{class:'state error',role:'alert'},'Could not load nodes: '+NODES.err)];if(!NODES.data)return [el('div',{class:'state'},'Loading…')];
   const who=x=>x.person===null||x.person===undefined||x.person===''?'':String(x.person),groups=new Map(),add=(p,k,x)=>{if(!groups.has(p))groups.set(p,{nodes:[],devices:[]});groups.get(p)[k].push(x)};
   const devices=DEVICES.data||[];for(const n of NODES.data)add(who(n),'nodes',n);for(const v of devices)add(who(v),'devices',v);
   const byName=(a,b)=>String(a.name).localeCompare(String(b.name)),active=(a,b)=>(a.state==='revoked')-(b.state==='revoked');
-  const sec=(key,label,g)=>el('section',{'data-node-group':key},...teamSec(label,nodeDeviceCount(g.nodes,g.devices),nodeDeviceCards(g.nodes,g.devices)));
+  const sec=(key,label,g)=>{const kids=nodeDeviceCards(g.nodes,g.devices),n=nodeDeviceCount(g.nodes,g.devices);if(key==='Server')return el('section',{'data-node-group':key},...teamSec(label,n,kids));
+    return nodePersonGroup(key,label,n,kids,nodeGroupOnline(g),[...groups.keys()].filter(Boolean).length)};
   const out=[el('p',{class:'mute tm-intro'},'Machines and enrolled devices, grouped by person. A worker node and its enrolled device share one card; Server is dedicated workers an owner enrolled. '+(nodeManage()?'As an owner you drain a node and revoke a device here; each is recorded in the audit log.':'Draining and revoking are an owner\'s: each row shows the command for the server\'s terminal.')+(NODES.serverVersion?' This server runs '+NODES.serverVersion+'.':'')),
     nodeManage()?el('div',{class:'tm-acts','data-node-invite-acts':''},nodeInviteButton(),el('span',{class:'mute'},' A new person gets a join link and one-time password, shown once; they enrol their node at its own terminal. A dedicated worker: ',el('code',{},CLI+' server enroll --worker NAME'),' on the server.')):null,
     el('p',{class:'mute tm-intro','data-enroll-note':''},'Add a node at a person\'s own terminal, not here: ',el('code',{},CLI+' server enroll --worker NAME'),' on the server, then ',el('code',{},CLI+' worker --server URL --ticket'),' on the node; a person joins with ',el('code',{},CLI+' join LINK'),'.'),...queueSection()];
@@ -2855,13 +2904,13 @@ function teamLastActive(d,name,u,devs){if((d.sessions||[]).some(s=>s.user===name
   const t=new Date(Math.max(...times));return {text:whenText(t)||t.toISOString().slice(0,10),title:t.toISOString()}}
 // teamUserList: /api/team's members, with an owner's /api/settings accounts; the Users tab counts the same list.
 function teamUserList(){const l=TEAM.lists||{},S=SETTINGS.data,owner=!!(S&&S.owner===true&&USER),su=owner&&Array.isArray(S.users)?S.users:[],byName=new Map();
-  for(const m of l.members||[])byName.set(m.name,{name:m.name,role:m.role||''});for(const u of su)byName.set(u.name,{...(byName.get(u.name)||{}),...u,account:true});return [...byName.values()]}
+  for(const m of l.members||[])byName.set(m.name,{...m,name:m.name,role:m.role||''});for(const u of su)byName.set(u.name,{...(byName.get(u.name)||{}),...u,account:true});return [...byName.values()]}
 function teamUsersBody(d){const S=SETTINGS.data,owner=!!(S&&S.owner===true&&USER);
   const users=teamUserList(),button=(text,onclick,primary=false,tk)=>el('button',{type:'button',class:primary?'primary':'','data-tk':tk||null,onclick},text);
   const cols=owner?['User','Role','GitHub','State','Devices','Last active','Running now','Must change password','Actions']:['User','Role','Devices','Last active','Running now'];
   const rows=users.map(u=>{const dv=teamUserDevices(u.name),la=teamLastActive(d,u.name,u,dv.list),run=teamUserLine(d,u.name);
-    const devices=el('span',{'data-user-devices':u.name,title:dv.title||null},dv.text,dv.list.length?el('small',{class:'tm-why'},dv.list.map(v=>(v.label||v.id)+' ('+(v.kind||'device')+(v.state==='revoked'?', revoked':'')+')').join(', ')):null);
-    const cells=[(USER&&(ROLE==='owner'||u.name===USER)?el('a',{href:teamHref('member',u.name),'data-tk':'m-'+u.name},u.name):el('span',{},u.name)),u.role||'not added'];
+    const devices=el('span',{'data-user-devices':u.name,title:dv.title||null},dv.text,dv.list.length?el('small',{class:'tm-why tm-user-devlist'},dv.list.map(v=>el('span',{'data-user-device':v.id},(v.label||v.id)+' ('+(v.kind||'device')+(v.state==='revoked'?', revoked':'')+') ',v.state==='revoked'?null:presenceMark(v,v.label||v.id)))):null);
+    const pm=presenceMark(u,u.name),cells=[el('span',{class:'tm-user-name'},(USER&&(ROLE==='owner'||u.name===USER)?el('a',{href:teamHref('member',u.name),'data-tk':'m-'+u.name},u.name):el('span',{},u.name)),pm?el('small',{'data-user-presence':u.name},' ',pm):null),u.role||'not added'];
     if(owner)cells.push(u.github||'—',u.account?USER_STATES[u.state]||u.state||'—':'—');
     cells.push(devices,el('span',{'data-user-active':u.name,title:la.title||null},la.text),run||'—');
     if(owner)cells.push(u.account?u.must_change?'Yes':'No':'—',u.account?el('details',{class:'tm-user-actions'},el('summary',{},'Manage'),el('span',{class:'set-actions'},button('GitHub login',()=>settingsUserGitHub(u),false,'gh-'+u.name),button('Reset password',()=>settingsUserReset(u),false,'rs-'+u.name),u.state==='disabled'?button('Enable',()=>settingsUserEnable(u),false,'en-'+u.name):u.name!==USER?button('Disable',()=>settingsUserDisable(u),false,'di-'+u.name):null)):'—');
@@ -4145,7 +4194,7 @@ function issueItems(d,unfiltered){
       // The task's one mark, as Agents, agentd app's sidebar and /panel draw it (handoffMark); a row with no server mark keeps its status.
       mark=markOf(h.mark)?handoffMark(h,status,attention,entry):'';
     const person=team?(h.state==='held'?h.from_user:h.claimer_user):null;
-    const meta=[person?el('span',{},person):who?whoLink(who):el('span',{},h.to_user?'For '+h.to_user:h.worker?toolName(h.worker)+' worker':'Unassigned'),live?el('span',{title:live.text},live.key==='wait'?'Waiting on you':live.text):cardStage(h.stage),changeEl(h)];
+    const meta=[person?el('span',{},person):who?whoLink(who):el('span',{},h.to_user?'For '+h.to_user:h.worker?toolName(h.worker)+' worker':'Unassigned'),hostTag(h),live?el('span',{title:live.text},live.key==='wait'?'Waiting on you':live.text):cardStage(h.stage),changeEl(h)];
     // One menu per card: with a need row, the card's actions join that row's.
     const merge=needs.length>0&&needs[0].what!=='issue',rws=needs.length?needRows(needs,merge?{visible:wacts,more:acts.slice(wacts.length)}:null):[];
     if(acts.length&&!merge)meta.push(moreMenu(acts));
@@ -4497,7 +4546,7 @@ function mirrorDetail(d){const x=(d.tree||[])[0]||{},id=x.id||d.ref,live=((lastD
     ['Issue',issues.length?el('span',{},issues.map((r,i)=>[i?', ':'',el('a',{href:itemHash(r)},r)])):null],['Pull requests',prs.length?el('span',{},prs.map((r,i)=>[i?', ':'',el('a',{href:ghHref(r,'PR'),target:'_blank',rel:'noopener noreferrer'},r)])):null],
     ['Minutes',x.minutes===undefined?null:Number(x.minutes).toFixed(1)],['Cost',x.usd===undefined?null:(x.floor?'≥ ':'')+'$'+Number(x.usd).toFixed(2)],['Updated',x.updated_ago?x.updated_ago+' ago':null]]);
   const last=needLast(h),status=el('div',{class:'kmeta tw-status mirror-status'},taskStatus(h,statusOf(h,[],ctx.openPR)),x.project?el('span',{},x.project):null,x.worker?el('span',{},toolName(x.worker)):null,
-    d.node?el('span',{},'on '+d.node):null,last&&!last.running&&last.end_reason?el('span',{},'last run: '+word(last.end_reason)):null,x.updated_ago?el('span',{class:'age'},'Updated '+x.updated_ago+' ago'):null);
+    d.node?el('span',{'data-host-on':d.node},'on '+d.node,hostMark(d.person,d.node)?[' ',hostMark(d.person,d.node)]:null):null,last&&!last.running&&last.end_reason?el('span',{},'last run: '+word(last.end_reason)):null,x.updated_ago?el('span',{class:'age'},'Updated '+x.updated_ago+' ago'):null);
   return el('div',{class:'mirror-item','data-read-only':'true'},el('h2',{class:'ititle'},title),status,
     el('p',{class:'note mirror-note',role:'note'},mirrorNote(d)),
     relayPanel(id,d.relay),needBlock(h,new Set(),{mirror:true,where:d.node,relay:d.relay}),
@@ -5151,7 +5200,7 @@ function ovRunning(stale=false){const rs=RUNNING.data.running.filter(r=>!!r.stal
       const cell=(i,v,title)=>el('td',{'data-label':cols[i],title:title||null},v===null||v===undefined||v===''?'—':v);
       return el('tr',{'data-running':stale?null:r.id,'data-stale-running':stale?r.id:null,'data-running-host':r.where==='host'?r.node:null,onclick:e=>{if(!e.target.closest('a'))location.hash=href}},
         cell(0,el('a',{href,title:r.goal||r.id},r.goal||r.id)),cell(1,r.person),cell(2,r.project?shortProject(r.project):'',r.project),
-        cell(3,r.node?el('span',{},r.node+(r.where==='local'?' (this host)':''),r.where==='host'?el('span',{class:'host-tag',title:'Mirrored from device '+r.node+(r.host_person?' ('+r.host_person+')':'')+'; read only here'+(r.mirrored?'; last mirrored '+r.mirrored:'')},r.stale?' device · stale':' device'):null):''),cell(4,[toolName(r.tool),r.model].filter(Boolean).join(' · ')),
+        cell(3,r.node?el('span',{},r.node+(r.where==='local'?' (this host)':''),r.where==='local'?null:hostMark(r.where==='host'?r.host_person:null,r.node),r.where==='host'?el('span',{class:'host-tag',title:'Mirrored from device '+r.node+(r.host_person?' ('+r.host_person+')':'')+'; read only here'+(r.mirrored?'; last mirrored '+r.mirrored:'')},r.stale?' device · stale':' device'):null):''),cell(4,[toolName(r.tool),r.model].filter(Boolean).join(' · ')),
         cell(5,ovElapsed(r),r.started?'Started '+r.started:''),cell(6,ovSpend(r),ovSpendTip(r)),cell(7,el('span',{class:warn?'ov-warn':null},ovState(r),r.stale&&r.mirrored?el('small',{class:'tm-why'},'Last mirrored '+ovClock(r.mirrored)):null)))}))))}
 // ovNeeds: Needs a person (#907): the Tasks card's two numbers, waiting on a person and
 // approvals pending (/api/load), then the tasks behind the first, from what this page already
