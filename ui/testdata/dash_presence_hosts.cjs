@@ -17,7 +17,7 @@ let hosts=[{person:'alice',node:'alice-laptop',mirrored:ago(6e4),rows:3,device:'
   {person:'bob',node:'bob-desk',mirrored:ago(2*36e5),rows:1,device:'desk',...off(ago(2*36e5),'offline · last seen 2h ago'),last_sync:ago(2*36e5)},
   {person:'carol',node:'carol-box',mirrored:ago(6e4),rows:1}];
 const card=(name,person,extra)=>({name,person,kind:'worker',host:name+'.lan',protocol:2,tools:['codex'],models:[],labels:[],repos:['acme/widget'],capacity:2,accept_server_work:true,state:'idle',why:null,local_workers:0,leases:1,drained:false,registered:now,seen:now,seen_ago:'5s',offline:false,state_at:null,...on,last_seen:now,last_sync:null,...extra});
-let nodes=[card('alice-gpu','alice'),card('shared-runner',null,{offline:true,...off(ago(36e5),'offline · last seen 1h ago')})];
+let nodes=[card('alice-gpu','alice'),card('shared-runner',null,{offline:true,...off(ago(36e5),'offline · last seen 1h ago')}),card('carol-box',null)];
 const devices={scope:'all',devices:[
   {id:'dev-a1',kind:'cli',person:'alice',worker:null,label:'laptop',created:ago(864e5),protocol:2,state:'active',revoked:null,revoked_by:null,...on,last_seen:ago(3e4),last_sync:ago(3e4)},
   {id:'dev-a2',kind:'worker',person:'alice',worker:'alice-gpu',label:null,created:ago(864e5),protocol:2,state:'active',revoked:null,revoked_by:null,...on,last_seen:now,last_sync:null},
@@ -31,14 +31,16 @@ const running=[{id:'hof-a1',goal:'Task hof-a1',person:'alice',node:'alice-laptop
 const dash={user:'alice',role:'owner',now,team:true,dispatch:true,attention_version:1,handoff_list:tasks,done:[],sessions:[],left:[],unlinked:[],waiting:[],claims:[],messages:[],inbox:[],checkouts:[]};
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
 const json=(body,status=200)=>({ok:status<400,status,json:async()=>body,text:async()=>JSON.stringify(body)});
-const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','utf8'),{url:'http://127.0.0.1:21620/#issues?view=all&layout=board',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+const html=fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','utf8');
+const nodeReply=()=>json({nodes,server_version:'v0.1.14',mirror_hosts:hosts,mirror_copies:[]});
+function page(hash,snapshot=dash,readNodes=nodeReply){return new JSDOM(html,{url:'http://127.0.0.1:21620/'+hash,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
  w.localStorage.setItem('dash-token','fixture');w.localStorage.setItem('dash-theme',process.env.DASH_UI_THEME||'light');
  w.matchMedia=q=>({matches:phone&&q.includes('max-width'),addEventListener(){}});w.ResizeObserver=class{observe(){}disconnect(){}};w.CSS={escape:x=>x};w.scrollTo=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
  w.fetch=async(url,opts={})=>{const u=new URL(url,w.location.href);
   if(u.pathname==='/api/auth')return {ok:true,status:204};
-  if(u.pathname==='/api/dash')return json(dash);
-  if(u.pathname==='/api/nodes')return json({nodes,server_version:'v0.1.14',mirror_hosts:hosts,mirror_copies:[]});
+  if(u.pathname==='/api/dash')return json(snapshot);
+  if(u.pathname==='/api/nodes')return readNodes();
   if(u.pathname==='/api/devices')return json(devices);
   if(u.pathname==='/api/queue')return json({queue:[]});
   if(u.pathname==='/api/team')return json({roles:[],members,problems:[],handoff_roles:{}});
@@ -47,7 +49,8 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   if(u.pathname==='/api/issue'&&u.searchParams.get('ref')==='hof-b1')return json({kind:'handoff',ref:'hof-b1',title:'Task hof-b1',mirror:true,read_only:true,node:'bob-desk',person:'bob',mirrored:ago(2*36e5),mirrored_ago:'2h',state:'claimed',issues:[],body:{goal:'Task hof-b1'},tree:[{...tasks[1],focus:true,log:[]}]});
   if(u.pathname==='/api/settings')return json({config:{},members:[],invites:[]});
   if(u.pathname==='/api/chat')return json({chats:[],roles:[],gateway_ready:false});
-  return json({})}}});
+  return json({})}}})}
+const dom=page('#issues?view=all&layout=board');
 const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<8;i++)await tick()};
 // Every mark: the state, its dot's colour class, the label written beside it, and the dot hidden from screen readers.
 const check=(m,state,dot,label,where)=>{assert(m,'no presence mark '+where);assert.equal(m.dataset.presence,state,where);
@@ -72,24 +75,39 @@ const hostOn=(root,node,where)=>{assert(root,'nothing at '+where);const h=root.q
  check(markIn(hostOn(lrow('hof-a1'),'alice-laptop','Tasks list a1')),'online','idle','online','Tasks list a1');
  check(markIn(hostOn(lrow('hof-b1'),'bob-desk','Tasks list b1')),'offline','offline','offline · last seen 2h ago','Tasks list b1');
  w.location.hash='#issues?view=all&layout=board';await settle();
- // A host the server gave no presence (no device known): the tag alone, no dot.
+ // A host the server gave no presence keeps its tag, even if a dedicated worker uses the same name.
  const c=cardOf('hof-c1');assert(c&&c.querySelector('.host-tag')&&c.querySelector('.host-tag').textContent==='on carol-box'&&!c.querySelector('[data-presence]'),'carol-box has a guessed mark: '+(c&&c.textContent));
  // Agents: the rows say the same.
  w.location.hash='#agents';await settle();
  const row=id=>doc.querySelector('.ag-row[data-agent-id="'+id+'"]');
  check(markIn(hostOn(row('hof-a1'),'alice-laptop','Agents row a1')),'online','idle','online','Agents row a1');
  check(markIn(hostOn(row('hof-b1'),'bob-desk','Agents row b1')),'offline','offline','offline · last seen 2h ago','Agents row b1');
- // Home's Working group (the team server's #home is Overview, whose Running table is below; Home's
- // groups are drawn by homeView, agentd app's Home, from the same snapshot).
- w.eval("HOME.by=''");const home=w.document.createElement('div');home.append(...[w.eval('homeView(lastDash,false)')].flat(Infinity).filter(Boolean));const working=home.querySelector('[data-home-group="working"]');assert(working,'no Working group');
- const hr=id=>working&&working.querySelector('[data-home-row="'+id+'"]');
- check(markIn(hostOn(hr('hof-a1'),'alice-laptop','Home Working a1')),'online','idle','online','Home Working a1');
- check(markIn(hostOn(hr('hof-b1'),'bob-desk','Home Working b1')),'offline','offline','offline · last seen 2h ago','Home Working b1');
+ // The personal app's Home draws its Working group before the nodes response arrives.
+ // A server that serves the presence feed updates the visible rows as soon as it replies.
+ let sendNodes;const pendingNodes=new Promise(resolve=>{sendNodes=resolve});
+ const app=page('#home?by=anyone',{...dash,mode:'app'},()=>pendingNodes);
+ try{
+  await settle();
+  const home=app.window.document.getElementById('app-page');assert(home&&!home.hidden,'app Home did not open');
+  const working=()=>home.querySelector('[data-home-group="working"]'),hr=id=>working().querySelector('[data-home-row="'+id+'"]');
+  assert(hr('hof-a1')?.querySelector('.host-tag'),'Home Working has no host tag while loading');
+  assert(!hr('hof-a1').querySelector('[data-presence]'),'Home Working guessed presence while loading');
+  sendNodes(nodeReply());await settle();
+  check(markIn(hostOn(hr('hof-a1'),'alice-laptop','Home Working a1')),'online','idle','online','Home Working a1');
+  check(markIn(hostOn(hr('hof-b1'),'bob-desk','Home Working b1')),'offline','offline','offline · last seen 2h ago','Home Working b1');
+ }finally{app.window.close()}
  // The task's own page: "on NODE" in its status line.
  w.location.hash='#issues/hof-b1';await settle();
  const det=doc.getElementById('issue-detail');check(markIn(hostOn(det.querySelector('.mirror-status'),'bob-desk','task page'),'task page'),'offline','offline','offline · last seen 2h ago','task page');
- // Overview's Running table: a mirrored host by its person, a leased worker by its node card, this host none.
- w.location.hash='#overview';await settle();
+ // A shared dashboard token has no username. A directly opened task can be absent from its snapshot.
+ const direct=page('#issues/hof-b1',{...dash,user:null,role:null,handoff_list:[]});
+ try{
+  await settle();
+  const status=direct.window.document.querySelector('#issue-detail .mirror-status');
+  check(markIn(hostOn(status,'bob-desk','linked task page')),'offline','offline','offline · last seen 2h ago','linked task page');
+ }finally{direct.window.close()}
+ // The team dashboard's Home opens Overview. Its Running table uses the mirrored host or node card.
+ w.location.hash='#home';await settle();
  const rr=id=>doc.querySelector('[data-running="'+id+'"]');assert(rr('hof-a1'),'no running rows: '+(doc.getElementById('ov-body')||doc.body).textContent.slice(0,300));
  check(markIn(rr('hof-a1').querySelector('[data-label="Node"]'),'Running a1'),'online','idle','online','Running a1');
  check(markIn(rr('hof-r1').querySelector('[data-label="Node"]'),'Running r1'),'offline','offline','offline · last seen 1h ago','Running r1');
@@ -105,15 +123,18 @@ const hostOn=(root,node,where)=>{assert(root,'nothing at '+where);const h=root.q
  assert.equal(sum.querySelector('[data-person-online="alice"]').textContent,'2 of 3 online');
  const bs=b.querySelector(':scope>summary');check(bs.querySelector('[data-presence]'),'offline','offline','offline · last seen 2h ago','bob summary');
  assert.equal(bs.querySelector('[data-person-online="bob"]').textContent,'0 of 1 online','a revoked device was counted');
- // Expanding bob lists each device with its own dot; the choice holds across a redraw.
- b.open=true;b.dispatchEvent(new w.Event('toggle'));w.eval('teamDraw()');await settle();
+ // Expanding Bob lists each device with its own dot and keeps the disclosure focused during redraw.
+ bs.focus();bs.click();await tick();assert(b.open,'clicking the summary did not expand Bob');
+ w.eval('teamDraw()');await settle();
  const b2=grp('bob');assert(b2.open,'expanding did not hold across a redraw');
+ assert.equal(doc.activeElement,b2.querySelector(':scope>summary'),'redraw moved focus away from the summary');
  check(markIn(b2.querySelector('[data-device="dev-b1"]'),'bob desk'),'offline','offline','offline · last seen 2h ago','bob desk');
  assert(!b2.querySelector('[data-device="dev-b2"] [data-presence]'),'a revoked device has a presence mark');
  const a2=grp('alice');check(markIn(a2.querySelector('[data-device="dev-a1"]'),'alice laptop'),'online','idle','online','alice laptop');
  check(markIn(a2.querySelector('[data-device="dev-a3"]'),'alice tablet'),'offline','offline','offline · last seen 3h ago','alice tablet');
  check(markIn(a2.querySelector('[data-node="alice-gpu"]'),'alice gpu'),'online','idle','online','alice gpu');
- a2.open=false;a2.dispatchEvent(new w.Event('toggle'));w.eval('teamDraw()');await settle();assert(!grp('alice').open,'closing did not hold across a redraw');
+ a2.querySelector(':scope>summary').click();await tick();assert(!a2.open,'clicking the summary did not collapse Alice');
+ w.eval('teamDraw()');await settle();assert(!grp('alice').open,'closing did not hold across a redraw');
  // Never colour alone: every mark on every page drawn has its label written out.
  for(const m of doc.querySelectorAll('[data-presence]'))assert(m.querySelector('.presence-label').textContent.trim(),'a mark with no label: '+m.outerHTML.slice(0,160));
  // An older server: no presence fields, so tags alone and nothing breaks.
