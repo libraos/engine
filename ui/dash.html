@@ -2610,7 +2610,7 @@ function presenceMark(x,name){if(!x||typeof x.presence!=='string')return null;co
 // and node, else a node card of that name (a worker leased the task); null when neither says, so
 // no mark is drawn rather than a guess.
 function hostPresence(person,node){if(!node)return null;const hs=(NODES.hosts||[]).filter(h=>h&&h.node===node&&typeof h.presence==='string'),
-    card=(NODES.data||[]).find(x=>x&&x.name===node&&typeof x.presence==='string'&&(!person||!x.person||x.person===person));
+    card=(NODES.data||[]).find(x=>x&&x.name===node&&typeof x.presence==='string'&&(!person||x.person===person));
   if(person)return hs.find(x=>x.person===person)||card||null;return card||(hs.length===1?hs[0]:null)}
 // hostMark: hostPresence's dot and label for node, its title naming the node and its device.
 function hostMark(person,node){const x=hostPresence(person,node);return x?presenceMark(x,[node,x.device&&x.device!==node?'device '+x.device:''].filter(Boolean).join(', ')):null}
@@ -2620,7 +2620,8 @@ function hostTasksShown(){const d=lastDash||{};return (d.handoff_list||[]).some(
 // hostPresenceRedraw: a page other than Team > Nodes redraws once the hosts' presence changed.
 let HOST_PRESENCE_SIG='';
 function hostPresenceRedraw(){const sig=JSON.stringify((NODES.hosts||[]).map(h=>[h.person,h.node,h.presence,h.presence_label]).concat((NODES.data||[]).map(n=>[n.name,n.presence,n.presence_label])));
-  if(sig===HOST_PRESENCE_SIG)return;HOST_PRESENCE_SIG=sig;if(!lastDash||ROUTE.item==='team'||APP.on)return;const p=PAGES[ROUTE.item];if(p&&p.render)p.render(lastDash);agentsDraw(lastDash)}
+  if(sig===HOST_PRESENCE_SIG)return;HOST_PRESENCE_SIG=sig;if(!lastDash)return;if(APP.on){appHomePage();return}if(ROUTE.item==='team')return;
+  const p=PAGES[ROUTE.item];if(p&&p.render)p.render(lastDash);agentsDraw(lastDash)}
 // nodePersonGroup (libraos/core#1567): a person's group on Nodes and devices is an expand: its summary
 // is the person's name, their presence (online when any device is) and how many of their devices
 // are online; expanding it lists each node and device, each with its own dot and label. Your own
@@ -2628,7 +2629,7 @@ function hostPresenceRedraw(){const sig=JSON.stringify((NODES.hosts||[]).map(h=>
 const NODE_GROUP_OPEN=new Map();
 function nodePersonGroup(key,label,n,kids,on,people){const m=presenceMark(teamMember(key),key),open=NODE_GROUP_OPEN.has(key)?NODE_GROUP_OPEN.get(key):key===USER||people<=1;
   const d=el('details',{class:'tm-person','data-node-group':key,open,ontoggle:()=>NODE_GROUP_OPEN.set(key,d.open)},
-    el('summary',{class:'tm-sec'},el('h3',{},label),n!==undefined&&n!==null&&n!==''?el('span',{class:'n'},n):null,
+    el('summary',{class:'tm-sec','data-tk':'node-group-'+key},el('h3',{},label),n!==undefined&&n!==null&&n!==''?el('span',{class:'n'},n):null,
       m?el('span',{class:'tm-person-presence','data-person-presence':key},m):null,on.total?el('span',{class:'tm-why','data-person-online':key},on.online+' of '+on.total+' online'):null),
     el('div',{class:'tm-rows'},kids));return d}
 // nodeGroupOnline: how many of a group's machines are online, from their own presence: each node card,
@@ -4549,8 +4550,8 @@ function mirrorDetail(d){const x=(d.tree||[])[0]||{},id=x.id||d.ref,live=((lastD
     ['Worker',x.worker?toolName(x.worker):null],['Branch',x.branch?el('code',{},x.branch):null],['Check',x.check],
     ['Issue',issues.length?el('span',{},issues.map((r,i)=>[i?', ':'',el('a',{href:itemHash(r)},r)])):null],['Pull requests',prs.length?el('span',{},prs.map((r,i)=>[i?', ':'',el('a',{href:ghHref(r,'PR'),target:'_blank',rel:'noopener noreferrer'},r)])):null],
     ['Minutes',x.minutes===undefined?null:Number(x.minutes).toFixed(1)],['Cost',x.usd===undefined?null:(x.floor?'≥ ':'')+'$'+Number(x.usd).toFixed(2)],['Updated',x.updated_ago?x.updated_ago+' ago':null]]);
-  const last=needLast(h),status=el('div',{class:'kmeta tw-status mirror-status'},taskStatus(h,statusOf(h,[],ctx.openPR)),x.project?el('span',{},x.project):null,x.worker?el('span',{},toolName(x.worker)):null,
-    d.node?el('span',{'data-host-on':d.node},'on '+d.node,hostMark(d.person,d.node)?[' ',hostMark(d.person,d.node)]:null):null,last&&!last.running&&last.end_reason?el('span',{},'last run: '+word(last.end_reason)):null,x.updated_ago?el('span',{class:'age'},'Updated '+x.updated_ago+' ago'):null);
+  const last=needLast(h),mark=hostMark(d.person,d.node),status=el('div',{class:'kmeta tw-status mirror-status'},taskStatus(h,statusOf(h,[],ctx.openPR)),x.project?el('span',{},x.project):null,x.worker?el('span',{},toolName(x.worker)):null,
+    d.node?el('span',{'data-host-on':d.node},'on '+d.node,mark?[' ',mark]:null):null,last&&!last.running&&last.end_reason?el('span',{},'last run: '+word(last.end_reason)):null,x.updated_ago?el('span',{class:'age'},'Updated '+x.updated_ago+' ago'):null);
   return el('div',{class:'mirror-item','data-read-only':'true'},el('h2',{class:'ititle'},title),status,
     el('p',{class:'note mirror-note',role:'note'},mirrorNote(d)),
     relayPanel(id,d.relay),needBlock(h,new Set(),{mirror:true,where:d.node,relay:d.relay}),
@@ -4866,7 +4867,8 @@ function drawDetail(){const box=$('issue-detail');if(!DET.ref){box.replaceChildr
     const crumb=el('nav',{class:'icrumb','aria-label':'Where this is'},backChat?el('a',{href:'#chat/'+encodeURIComponent(backChat),class:'ibackchat'},'← Back to the conversation'):null,el('a',{href:'#issues'},'All tasks'),el('code',{},ref),isIssue?el('a',{href:ghHref(ref,DET.d&&DET.d.kind==='pr'?'PR':'issue'),target:'_blank',rel:'noopener'},'On '+trackerName(ref)):null);
     if(DET.error){box.replaceChildren(crumb,el('div',{class:'state error',role:'alert'},'Could not load this: '+DET.error));return}
     if(!DET.d){box.replaceChildren(crumb,el('div',{class:'state'},'Loading…'));return}
-    if(DET.d.mirror===true){box.replaceChildren(el('div',{class:'idetail mirror-detail'},crumb,mirrorDetail(DET.d)));return}
+    // A directly linked mirror can be outside the dashboard's task snapshot.
+    if(DET.d.mirror===true){if(Date.now()-NODES.at>8000)nodesLoad();box.replaceChildren(el('div',{class:'idetail mirror-detail'},crumb,mirrorDetail(DET.d)));return}
     const d=DET.d,dash=lastDash||{},ctx=issueStatusCtx(dash),tree=d.tree||[],issue=d.issue||null,focus=tree.find(x=>x.focus)||tree[0]||{},hLive=ctx.live.get(focus.id),body=d.body||{};
     const title=d.kind==='handoff'?taskTitleText({title:d.title,goal:focus.goal||body.goal,issue:(d.issues||[]).map(i=>i&&i.ref).find(Boolean),id:ref}):d.title||(d.pr&&d.pr.title)||focus.goal||body.goal||ref;
     // The ids and links a person names the task by (region:task-refs): the handoff's id (an issue's or PR's: each handoff on it), its issues and PRs.
@@ -5088,6 +5090,7 @@ dashPage('home',{title:'Home',panel:false,enter(r){homeRead(r.params);homeDraw()
   render(){if(ROUTE.item!=='home')return;homeDraw();loadIssues()}});
 // appHomePage: the same view as agentd app's Home page (region:app-sidebar's appPage).
 function appHomePage(){const p=$('app-page');if(!p||!APP.on||APPS.page!=='home'||!lastDash)return;const a=document.activeElement,keep=a&&p.contains(a)&&a.id?a.id:'';
+  if(hostTasksShown()&&Date.now()-NODES.at>8000)nodesLoad();
   p.replaceChildren(appPageHead('Home'),el('div',{class:'home-app'},el('p',{class:'home-hint'},'Your tasks by where they stand; Created by: Anyone shows others’ too. A task row opens it.'),...homeView(lastDash,true)));if(keep&&$(keep))$(keep).focus({preventScroll:true})}
 // end:home
 // region:overview: load and running tasks every 10 s, history once a minute. All feeds
