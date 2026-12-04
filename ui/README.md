@@ -49,6 +49,18 @@ Ready to merge. In Chat, a finished worker's card adds work remaining and its Re
 what remains as the next step, keeps the check and never says to review and merge (`chatRemaining`, `chatResultStatus`).
 `testdata/dash_appresult.cjs`, `testdata/dash_foreman_inbox.cjs` and `testdata/dash_dom.cjs` check this.
 
+Presence (libraos/core#1567, `presenceMark`, `hostMark`) is drawn only from the fields the server
+sends: `presence`, `presence_label`, `online`, `last_seen`, `last_sync`, `presence_why` on each
+device, node card, `/api/team` member and `mirror_hosts` entry (`device`, `mirrored`), and
+`devices_online`/`devices_total` per member. A green dot reads online, amber online · not syncing,
+grey offline · last seen … or never seen; the label is always written beside the dot, which is
+hidden from screen readers, and the tooltip has the device, last seen and last sync through
+`fmtTime`. It sits on Team > Nodes and devices (a person's group is an expand with their mark and
+how many machines are online), Team > Users, every "on NODE" (Tasks, Agents, Home's Working group,
+the task's page, Overview's Running table). A server that sends no presence shows no mark, and a
+node it has no presence for is named without one. `testdata/dash_presence_dots.cjs` and
+`testdata/dash_presence_hosts.cjs` check this.
+
 Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
 
 `testdata/` holds the tests: `dash_ui`, `dash_openpr` and `dash_chat` read the
