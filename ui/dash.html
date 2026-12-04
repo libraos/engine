@@ -4703,14 +4703,15 @@ function detailEvent(x,ctx,dash,openIds,pageTitle){const h=ctx.live.get(x.id)||x
 // twConv is a handoff's history as a conversation, oldest first: a report or a person's message
 // is a message, any other step a line. The newest TW_CONV show; the rest fold, open kept per task.
 const TW_CONV=8;
-function twLine(l){const n=String(l.note||''),rep=/^report: /.test(n),m=/^message \S+ from user (\S+) to its worker \S+: ([\s\S]*)$/.exec(n),when=el('span',{class:'when'},l.ago+' ago');
+function twLine(l,hid){const n=String(l.note||''),rep=/^report: /.test(n),m=/^message \S+ from user (\S+) to its worker \S+: ([\s\S]*)$/.exec(n),when=el('span',{class:'when'},l.ago+' ago');
   if(rep)return el('li',{class:'tw-msg'},el('b',{},'Report'),' ',when,el('div',{class:'tw-text'},n.slice(8)));
   if(m)return el('li',{class:'tw-msg tw-me'},el('b',{},m[1]===USER?'You':m[1]),' ',when,el('div',{class:'tw-text'},m[2]));
-  return el('li',{class:'tw-step'},when,' ',l.actor?nameOf(l.actor)+': ':'',l.note||l.state)}
+  return el('li',{class:'tw-step'},when,' ',l.actor?nameOf(l.actor)+': ':'',approvalHistoryNote(hid,n||l.state))}
 function twConv(hid,log,openIds){if(!log.length)return null;const old=log.slice(0,-TW_CONV),last=log.slice(-TW_CONV);
+  const line=l=>twLine(l,hid);
   return el('div',{class:'tw-conv-box'},el('div',{class:'sec'},'History',el('span',{class:'n'},log.length)),
-    old.length?el('details',{'data-log':hid,open:openIds.has(hid)||null},el('summary',{},old.length+' earlier'),el('ol',{class:'ilog tw-conv'},old.map(twLine))):null,
-    el('ol',{class:'ilog tw-conv'},last.map(twLine)))}
+    old.length?el('details',{'data-log':hid,open:openIds.has(hid)||null},el('summary',{},old.length+' earlier'),el('ol',{class:'ilog tw-conv'},old.map(line))):null,
+    el('ol',{class:'ilog tw-conv'},last.map(line)))}
 // The task workspace (#480): an open task is two panes. Centre: Session, Log and Terminal
 // (Terminal only where the server offers one); right: Changes, Files, Checks and Details. The tabs are
 // remembered per browser; on a phone the right pane's tabs join the centre's. The tabs show one
@@ -7940,7 +7941,7 @@ function awSession(hid){const h=awTask(hid),feed=el('div',{class:'app-feed','ari
     if(!c||!c.data){feed.replaceChildren(el('div',{class:'app-note'},'Loading the history…'));return}
     feed.replaceChildren(...(log.length?log.map(l=>{const n=String(l.note||l.state||''),rep=/^report: /.test(n),m=/^message \S+ from user (\S+) to its worker \S+: ([\s\S]*)$/.exec(n)||/^follow-up from user (\S+), (?:started \S+|starting its worker again): ([\s\S]*)$/.exec(n);
       return rep?awFRow('dot',{class:'app-fline','data-k':'report'},n.slice(8),el('span',{class:'app-ftool'},'  '+(l.ago||'')+' ago')):
-        m?el('div',{class:'app-fuser','data-k':'message'},'> ',(m[1]===USER?'You':m[1])+': '+m[2]):awFRow('corner',{class:'app-ftool','data-k':'step'},(l.actor?nameOf(l.actor)+': ':'')+n,'  '+(l.ago||'')+' ago')}):[el('div',{class:'app-note'},'No history yet.')]))};
+        m?el('div',{class:'app-fuser','data-k':'message'},'> ',(m[1]===USER?'You':m[1])+': '+m[2]):awFRow('corner',{class:'app-ftool','data-k':'step'},l.actor?nameOf(l.actor)+': ':'',approvalHistoryNote(hid,n),'  '+(l.ago||'')+' ago')}):[el('div',{class:'app-note'},'No history yet.')]))};
   fill(c);awLogLoad(hid).then(c=>{if(feed.isConnected)fill(c)});
   const accept=Array.isArray(h.accept)?h.accept.join('\n'):h.accept||'';
   const meta=[h.state?word(h.state):'',toolName(h.worker_tool||h.worker),h.worker_branch||h.branch?el('code',{},h.worker_branch||h.branch):null,h.updated_ago?'updated '+h.updated_ago+' ago':''].filter(Boolean).map(x=>el('span',{},x));
@@ -8139,8 +8140,17 @@ function awChecks(hid,load){const box=awSec('checks');if(load)delete CHECKS[hid]
   const p=checksPanel(hid);p.dataset.hid=hid;box.replaceChildren(p)}
 // Details: GET /api/taskdetail. Budget used of its cap, warned from 85% (the watchdog's mark), over at 100%.
 const AW_DET={};
-function awDetailLoad(hid){const c=AW_DET[hid]||(AW_DET[hid]={});if(c.loading)return c.loading;
+function awDetailLoad(hid,maxAge=0){const c=AW_DET[hid]||(AW_DET[hid]={});if(c.loading)return c.loading;if(maxAge&&Date.now()-c.at<maxAge)return Promise.resolve(c);
   c.loading=fetch('/api/taskdetail?id='+encodeURIComponent(hid),{cache:'no-store',headers:auth()}).then(async r=>{if(r.status===401)dropToken();if(r.status===404)throw new Error('You cannot see this task, or it is gone.');if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);c.data=await r.json();c.error=''}).catch(e=>{c.error=errorText(e)}).then(()=>{c.at=Date.now();c.loading=null;return c});return c.loading}
+// Older history lines include the channel but omit the prompt. Use the matching approval record as proof.
+function approvalHistoryNote(hid,note){const legacy=/^approval (apr-\S+) approved by .+ \(chat\)(; .+)?$/.exec(note);if(!legacy)return note;
+  const [,id,suffix='']=legacy;
+  const format=c=>{const records=c&&c.data&&c.data.approval_records||[],label=approvalChatLabel(records.find(r=>r&&r.approval===id));
+    return label?'approval '+id+' '+label+suffix:note};
+  const cached=format(AW_DET[hid]);if(cached!==note)return cached;
+  const text=el('span',{},note);
+  awDetailLoad(hid,15000).then(c=>{if(text.isConnected)text.textContent=format(c)});
+  return text}
 function approvalDetailSections(d,app){if(!d)return [];
   const section=(key,title,rows)=>rows.length?el('section',{class:app?'app-psec':'tw-approval-details','data-sec':key},app?el('h4',{},title):el('h5',{class:'sec'},title),rows):null;
   const row=(kind,attrs,...kids)=>el('p',{class:app?'app-note':null,'data-k':kind,...attrs},...kids);
@@ -8153,7 +8163,7 @@ function approvalDetailSections(d,app){if(!d)return [];
 function twApprovalDetails(hid){const box=el('div',{}),c=AW_DET[hid];
   const fill=c=>box.replaceChildren(...approvalDetailSections(c&&c.data,false));
   fill(c);
-  if(!c||c.loading||Date.now()-c.at>=15000)awDetailLoad(hid).then(next=>{if(box.isConnected)fill(next)});
+  awDetailLoad(hid,15000).then(next=>{if(box.isConnected)fill(next)});
   return box}
 const AW_OUTCOME={open:'Open',auto_completed:'Delivered on its own',accepted:'Delivered',not_delivered:'Not delivered',failed:'Failed',false_accept:'Wrongly accepted',not_counted:'Not judged',incomplete:'Delivery incomplete'};
 // region:remaining (libraos/engine#106): a task whose worker named work it did not do (handoff done --remaining)

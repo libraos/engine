@@ -30,7 +30,10 @@ const records={
   'hof-c2':[{approval:'apr-dash2',state:'approved',delivery:'delivered',answer_by:'bob',answer_via:'dash'}]};
 const lines={'hof-c1':['hof-c1 claimed; approval apr-lap1 lapsed unanswered at '+now+': attempt ended without an answer. If it is still needed, open a follow-up.']};
 const historyLine='approval apr-chat1 '+label;
-const tree=id=>[{...list.find(h=>h.id===id),id,focus:true,log:id==='hof-c1'?[{state:'claimed',actor:approver,ago:'1m',note:historyLine}]:[]}];
+const oldLine='approval apr-chat2 approved by dana '+evil+' (chat); owner override recorded';
+const restoredLine='approval apr-chat2 approved in chat by dana '+evil+' (prm-b2c4); owner override recorded';
+const unprovenLine='approval apr-unknown approved by alice (chat)';
+const tree=id=>[{...list.find(h=>h.id===id),id,focus:true,log:id==='hof-c1'?[oldLine,unprovenLine,historyLine].map(note=>({state:'claimed',actor:approver,ago:'1m',note})):[]}];
 const detail=id=>({handoff:id,state:'claimed',show:'agentd handoff show '+id,tool:'claude',model:'claude-opus-5-5',branch:'agentd/'+id,cost:{minutes:3,usd:0.4},
   budget:{cap:'30m',used:'3 of 30 min',fraction:0.1,raise:'agentd handoff budget '+id+' --budget 30m'},delivery:{outcome:'open',reason:'Still claimed.',report:'agentd factory report'},
   approval_records:records[id],...(lines[id]?{approval_lines:lines[id]}:{})});
@@ -69,6 +72,12 @@ function assertDetails(dt){
  assert(!q('img',dt),'text went in as HTML');
  assert.equal(q('[data-sec="approvals"] [data-k="approval-record"]',dt).textContent,lines['hof-c1'][0]);
 }
+function assertHistory(history){
+ assert(history.textContent.includes(historyLine),'task history lost the chat approval line');
+ assert(history.textContent.includes(restoredLine),'an older chat approval line lost its recorded prompt ID');
+ assert(history.textContent.includes(unprovenLine),'the browser rewrote a line without an approval record');
+ assert(!q('img',history),'approval history became markup');
+}
 async function serverDash(){
  const {window:w}=load('server','#inbox?item=answered%3Aapr-chat1'),doc=w.document;
  const go=async hash=>{w.location.hash=hash;await settle()};
@@ -89,7 +98,7 @@ async function serverDash(){
  await go('#issues?view=all&layout=list');
  assert(qa('#board .krow .why',doc).some(n=>n.textContent.includes(fallback)),'Tasks lost the standalone approval label');
  await go('#issues/hof-c1');
- assert(q('.tw-conv',doc).textContent.includes(historyLine),'task history lost the chat approval line');
+ assertHistory(q('.tw-conv',doc));
  assert(q('.tw-main .krow',doc).textContent.includes(label),'the task activity row lost its approval label');
  q(phone?'.tw-main .tw-more[data-tab="details"]':'.tw-side .tw-tab[data-tab="details"]',doc).click();await settle();
  const details=()=>q('.tw-side .tw-panel[data-tab="details"]',doc);
@@ -111,7 +120,7 @@ async function personalApp(){
  assert(!row('apr-old').textContent.includes('in chat'),'an ordinary approval got the chat label');
  const open=async id=>{doc.dispatchEvent(new w.CustomEvent('app-task',{detail:{id,mine:true,readOnly:false}}));await settle()};
  await open('hof-c1');
- assert(q('.app-feed[aria-label="History"]',doc).textContent.includes(historyLine),'app task history lost the chat approval line');
+ assertHistory(q('.app-feed[aria-label="History"]',doc));
  const details=q('#app-panel-details',doc);
  q('#app-rtab-details',doc).click();
  assert(!details.hidden,'the app’s Details tab did not open');
