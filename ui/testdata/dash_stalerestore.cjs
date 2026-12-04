@@ -117,5 +117,15 @@ function load(path,dash){const errors=[],posts=[],vc=new VirtualConsole();vc.on(
   w.appTaskOpen('hof-bob');await settle();const sb=q('#app-panel-details [data-sec="stale"]');assert(sb,'no Retired as stale section for bob’s task');assert(!q('[data-restore]',sb),'Details offers Restore to someone who may not');
   w.appTaskOpen('hof-stop');await settle();assert(!q('#app-panel-details [data-sec="stale"]'),'a task that is not retired reads retired');
   assert(!errors.length,errors.join('\n'));dom.window.close()}
+ // Insights > Metrics: the Outcomes line counts tasks retired as stale as abandoned, apart from failed and undecided.
+ {const {dom,w,errors,settle}=load('/#issues',snap());await settle();
+  const rate={not_enough_data:true,n:0,of:0,coverage:{decided:0,all:0},rule:'Fixture rule'},lat={n:0},exec={not_enough_data:true,n:0,of:0,running:0,rule:'Fixture rule'};
+  const m=tasks=>({tasks,outcomes:{autonomous_task_success_rate:rate,first_pass_acceptance_rate:rate,human_execution_intervention_rate:rate,cost_per_accepted_task:rate},workflow:{latency:{open_to_merge:lat,open_to_first_review:lat,first_review_to_merge:lat},task_execution_time:exec},reference:{ai_only_commit_rate:rate,infra_failure_rate:rate},cost:{},coverage:{covered:false},merged:0});
+  w.__m=m;const line=t=>w.eval('metricsGroups(__m('+JSON.stringify(t)+')).map(n=>n.textContent).join(" | ")');
+  const with3=line({all:7,accepted:2,failed:1,failed_check_failed:1,abandoned:3,undecided:1,undecided_running:1});
+  assert(with3.includes('7 tasks: 2 accepted, 1 failed (1 check failed), 3 abandoned (retired as stale), 1 undecided (1 running)'),'Outcomes line: '+with3);
+  const none=line({all:3,accepted:2,failed:1,abandoned:0,undecided:0});
+  assert(none.includes('3 tasks: 2 accepted, 1 failed, 0 undecided')&&!/abandoned/.test(none),'Outcomes line with nothing abandoned: '+none);
+  assert(!errors.length,errors.join('\n'));dom.window.close()}
  console.log('dash_stalerestore: ok',phone?'phone':'desktop',theme);
 })().catch(e=>{console.error(e);process.exit(1)});
