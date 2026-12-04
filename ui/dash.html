@@ -2430,7 +2430,7 @@ $('agents-new').onclick=()=>keysNew();
 const AGENTS_RANK={needs_you:0,failed:1,working:2,waiting:3,not_started:4,done:5};
 // agentsModel: the rows and counts from one snapshot; the page test reads it too.
 function agentsModel(d){const items=needItems(d),{rows}=items,attention=d.attention_version?attentionModel(d,items):null,
-    openPR=new Set((d.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref)),need=[],groups=new Map(),counts={need:0,working:0,waiting:0},add=(k,r)=>{if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)};
+    openPR=openPRSet(d),need=[],groups=new Map(),counts={need:0,working:0,waiting:0},add=(k,r)=>{if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)};
   for(const h of d.handoff_list||[]){const who=h.state==='held'?h.from:h.claimer,ended=attention&&h.attention_status==='stale',live=ended?null:liveOf(who,h),needs=(rows.get(h.id)||[]).filter(x=>x.kind!=='stale'&&x.can_answer!==false),
       entry=attention&&attention.needs.get(h.id),status=entry?entry.status:statusOf(h,needs,openPR),
       mark=handoffMark(h,status,attention,entry),
@@ -2829,11 +2829,11 @@ function teamTok(u){if(!u||!u.workers)return null;const missing=u.missing_tokens
 function teamRate(u){if(!u||!u.workers)return 'no runs';const p=u.success_pct;const other=u.other?u.other+' not counted':'';return el('span',{title:'Passed of the runs that passed or failed. A run someone cancelled or declined says nothing about the worker, so it is not counted.'},p===undefined?'no finished runs':Math.round(p)+'% ('+u.passed+' of '+(u.passed+u.failed)+')',other?el('span',{class:'tm-why'},other):null)}
 function teamRunUsd(x){if(x.usd!==undefined)return (x.floor?'≥ ':'')+'$'+x.usd.toFixed(2);return x.worker?'price missing':null}
 function teamModel(d){const f=d.role,last=d.last_run;if(last)return (last.model||"unknown")+(d.kind==="session"?"":" (last run)");if(f&&f.model)return f.model+" (configured)";return "unknown"}
-function teamNow(d){const dash=lastDash||{},{rows}=needItems(dash),openPR=new Set((dash.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref));
+function teamNow(d){const dash=lastDash||{},{rows}=needItems(dash),openPR=openPRSet(dash);
   return (d.now||[]).map(x=>{const h=(dash.handoff_list||[]).find(y=>y.id===x.id)||x,needs=rows.get(x.id)||[],who=h.state==='held'?h.from:h.claimer,live=liveOf(who,h),status=statusOf(h,needs,openPR),run=(h.attempts||[]).filter(a=>a.running).pop();
     return el('div',{class:'tm-row'},taskStatus(h.mark?h:x,status,live&&live.key==='working',live&&live.text),el('div',{class:'tm-main'},el('button',{type:'button',class:'linkish','data-tk':'n-'+x.id,title:x.id,onclick:()=>showWorkItem(x.id)},cardTitle(h.title||h.goal||x.goal)),el('span',{class:'tm-why'},live?live.text:h.state==='blocked'?'waiting on another task':h.worker?toolName(h.worker)+' worker':'')),
       el('span',{class:'tm-fig'},run&&run.minutes!==undefined?'started '+fmtMin(run.minutes)+' ago':'updated '+(h.updated_ago||x.updated_ago)+' ago'),el('button',{type:'button','data-tk':'o-'+x.id,onclick:()=>showWorkItem(x.id)},'Open'))})}
-function teamRecent(d){const dash=lastDash||{},openPR=new Set((dash.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref));
+function teamRecent(d){const dash=lastDash||{},openPR=openPRSet(dash);
   return (d.recent||[]).map(r=>{const status=statusOf(r,[],openPR),usd=teamRunUsd(r),why=r.failed?[r.end_reason&&r.end_reason!=='done'?word(r.end_reason):'',r.check&&r.check!=='passed'?'check '+r.check:''].filter(Boolean).join(', '):'';
     return el('div',{class:'tm-row'},taskStatus(r,status),el('div',{class:'tm-main'},el('button',{type:'button',class:'linkish','data-tk':'r-'+r.id,title:r.id,onclick:()=>showWorkItem(r.id)},cardTitle(r.goal)),why?el('span',{class:'tm-why'},why):null),
       el('span',{class:'tm-fig'},r.updated_ago+' ago'),el('span',{class:'tm-fig',title:'Time the workers ran'},r.minutes!==undefined?fmtMin(r.minutes):'no duration recorded'),usd?el('span',{class:'tm-fig'},usd):null)})}
@@ -3545,8 +3545,11 @@ function mineOf(x,user,my){return user?[x.from_user,x.to_user,x.claimer_user].in
 //   Done         a finished handoff, a merged or closed PR; older than the
 //                board's 24 hours it comes from the work item's own row, with
 //                state, and may also read Failed, Cancelled or Declined
+// openPRSet: the open pull requests that read In review. One whose every linked task was retired as stale
+// (stale_retired, libraos/core#1563) is left out: it waits on nobody until a task is restored.
+function openPRSet(d){return new Set(((d&&d.waiting)||[]).filter(x=>x.what==='PR'&&!x.stale_retired).map(x=>x.ref))}
 function statusOf(x,needs,openPR){
-  if(x.what==='PR')return x.state?'done':'review';
+  if(x.what==='PR')return x.state?'done':x.stale_retired?'stale':'review';
   if(x.attention_status)return x.attention_status;
   if(x.what==='handoff'||x.state==='done'||x.state==='cancelled'||x.state==='declined'){if(x.state==='cancelled'||x.state==='declined')return x.state;if(x.failed)return 'failed';return (x.prs||[]).some(p=>openPR&&openPR.has(p))?'review':'done'}
   // A worker that failed reads Failed, as its Inbox row says; anything else waiting on a person comes first.
@@ -3831,7 +3834,8 @@ function attentionGroups(scope,stale,others){
       scope==='app-tasks'?el('button',{type:'button',class:'linkish',onclick:()=>appTaskOpen(h.id)},cardTitle(h.title||h.goal||h.id)):
         el('a',{href:itemHash(null,h.id),title:h.title||h.goal},cardTitle(h.title||h.goal||h.id)),
       h.attention_status==='stale'?el('span',{class:'tm-why',title:h.stale_at},(h.other_mirror?'Stale · ':'')+'Last changed '+h.stale_age+' ago'):null,
-      h.origin==='host'||h.read_only?el('span',{class:'tm-why'},h.host?'act on host '+h.host:'Read only'):h.cancel&&h.cancel.may&&h.attention_status==='stale'&&CAN()?el('button',{type:'button','data-write':true,onclick:()=>cancelTask(h)},'Cancel'):null))));
+      h.origin==='host'||h.read_only?el('span',{class:'tm-why'},h.host?'act on host '+h.host:'Read only'):h.attention_status==='stale'&&CAN()?[restorable(h)?el('button',{type:'button','data-write':true,'data-restore':h.id,title:'Same as: '+h.stale_retired.restore.command,onclick:()=>restoreTask(h)},'Restore'):null,
+        h.cancel&&h.cancel.may?el('button',{type:'button','data-write':true,onclick:()=>cancelTask(h)},'Cancel'):null]:null))));
     node.addEventListener('toggle',()=>{if(!node.isConnected)return;if(node.open)ATTENTION_GROUP_OPEN.add(id);else ATTENTION_GROUP_OPEN.delete(id)});return node};
   const groups=[];if(stale.length)groups.push(group('stale','Stale',stale));
   for(const [owner,rows] of [...others].sort(([a],[b])=>projOrder(a,b)))if(rows.length)groups.push(group('owner:'+owner,owner+' · mirrored tasks',rows));
@@ -4186,7 +4190,7 @@ function board(d){keepFocus($('board'),()=>drawCards(d))}
 function issueItems(d,unfiltered){
   const wf=unfiltered?()=>true:wfOK,filt=!unfiltered&&!!(WF.source||WF.stage);
   const team=teamMode(d),notices=needItems(d),{rows}=notices,attention=d.attention_version?attentionModel(d,notices):null,
-    openPR=new Set((d.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref)),my=mySession(),user=d.user||'',items=[];
+    openPR=openPRSet(d),my=mySession(),user=d.user||'',items=[];
   const needRows=(xs,extra)=>{const out=xs.slice(0,2).map((x,i)=>needRow(x,i?null:extra,true));if(xs.length>2)out.push(el('div',{class:'krow'},el('button',{class:'linkish mute',onclick:()=>showWorkItem(xs[0].handoff)},'+'+(xs.length-2)+' more in the panel')));return out};
   for(const h of (d.handoff_list||[]).filter(wf)){
     if(attention&&(h.other_mirror||h.attention_status==='stale'))continue;
@@ -4209,7 +4213,7 @@ function issueItems(d,unfiltered){
     if(filt)continue;
     const acts=prActions(d,x);
     const n=(x.handoffs||[]).length;
-    items.push({kind:'pr',project:prProject(x.ref),status:statusOf(x),openPR:!x.state,mine:false,worker:false,pr:x.ref,src:x,
+    items.push({kind:'pr',project:prProject(x.ref),status:statusOf(x),openPR:!x.state&&!x.stale_retired,mine:false,worker:false,pr:x.ref,src:x,
       node:card({status:statusOf(x),title:x.title||x.ref,link:itemHash(x.ref),ref:x.ref,age:x.age,
         meta:[el('span',{},x.state==='MERGED'?'merged':x.state?'closed':'open pull request'),n?wkLink(x.ref,n+' handoff'+(n>1?'s':'')):null,acts.length?el('span',{class:'kact'},acts):null]})})}
   const standalone=attention?[...attention.needs.values()].filter(e=>!e.h).map(e=>e.notice):rows.get('')||[];
@@ -4331,7 +4335,7 @@ function blockedWorkerReply(h,who){if(!h||h.worker_state!=='blocked')return null
 // with their cost, and the run viewer of the session on it.
 function workItemBody(d,opt){const box=el('div',{}),dash=lastDash||{},ref=d.ref;
   const h=(dash.handoff_list||[]).find(x=>x.id===ref),done=(dash.done||[]).find(x=>x.what==='handoff'&&x.ref===ref),live=h||done;
-  const {rows}=needItems(dash),needs=rows.get(ref)||[],openPR=new Set((dash.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref));
+  const {rows}=needItems(dash),needs=rows.get(ref)||[],openPR=openPRSet(dash);
   const tree=d.tree||[],at=tree.findIndex(x=>x.focus||x.id===ref),focus=tree[at]||{};
   const who=h?(h.state==='held'?h.from:h.claimer):done?done.by:focus.claimer;
   const status=d.kind==='pr'?statusOf({what:'PR',state:d.pr&&d.pr.state!=='OPEN'?d.pr.state:''}):live?statusOf(live,needs,openPR):focus.state?statusOf({state:focus.state,stage:focus.stage,failed:focus.failed,prs:focus.prs},needs,openPR):null;
@@ -4606,7 +4610,7 @@ function keepFocus(box,draw){const a=document.activeElement,c=box.contains(a)&&a
 function itemHash(issue,hid){return '#issues/'+(issue?issue.replace('#','/'):hid)}
 function routeItem(r){const x=r.rest||[];return x.length===1&&/^hof-/.test(x[0])?x[0]:x.length===1&&isLinearRef(x[0])?x[0]:x.length===3&&/^\d+$/.test(x[2])?x[0]+'/'+x[1]+'#'+x[2]:''}
 const isClosed=it=>/^closed$/i.test(it.state||'');
-function issueStatusCtx(d){const {rows}=needItems(d);return {live:new Map([...(d.handoff_list||[]).map(h=>[h.id,h]),...(d.done||[]).filter(x=>x.what==='handoff').map(x=>[x.ref,{...x,id:x.ref}])]),rows,openPR:new Set((d.waiting||[]).filter(x=>x.what==='PR').map(x=>x.ref)),user:d.user||'',my:mySession()}}
+function issueStatusCtx(d){const {rows}=needItems(d);return {live:new Map([...(d.handoff_list||[]).map(h=>[h.id,h]),...(d.done||[]).filter(x=>x.what==='handoff').map(x=>[x.ref,{...x,id:x.ref}])]),rows,openPR:openPRSet(d),user:d.user||'',my:mySession()}}
 // issueStatus: the status words again, for the work item as a whole, from each
 // execution's own statusOf: the most urgent one that is still going, and with
 // nothing going, To do while the issue is open (the card says how the last run
@@ -4726,6 +4730,9 @@ function taskActions(d,h){if(!h||h.read_only)return [];if(PENDING[h.id+':task'])
     out.push(taskActButton('editor','Open in editor',h.editor.may===false?h.editor.why_not||'You cannot open this task.':ed.why_not||null,cli,()=>openTaskInEditor(h)))}
   // Raise budget (#1186): a worker stopped at its budget resumes; while it is offered, Cancel task is not the loudest.
   if(h.raise)out.push(taskActButton('budget','Raise budget',h.raise.may===false?h.raise.why_not||'You cannot raise this task’s budget.':null,h.raise.cli,()=>raiseTask(h),'primary'));
+  // Restore (libraos/core#1563): a task retired as stale comes back as it was, its history kept.
+  const sr=h.stale_retired&&h.stale_retired.restore;
+  if(sr)out.push(taskActButton('restore','Restore',sr.may===false?sr.why_not||'You cannot restore this task.':null,sr.command,()=>restoreTask(h),'primary'));
   if(h.cancel)out.push(taskActButton('cancel','Cancel task',h.cancel.may===false?h.cancel.why_not||'You cannot cancel this task.':null,h.cancel.cli,()=>cancelTask(h),h.raise&&h.raise.may!==false?null:'no'));
   return out}
 // budgetCheck (#1186): a budget the person typed, read as handoff budget reads one: at most one duration (90m, 2h,
@@ -4743,6 +4750,13 @@ function raiseTask(h){const r=h.raise;if(!r||r.may===false||h.read_only||h.origi
     setup:api=>api.inputs.budget.addEventListener('input',()=>{code.textContent=String(r.cli).replace(/--budget .*$/,'--budget '+taskShellWord(api.inputs.budget.value.trim()||r.suggest||''))}),
     onSubmit:async v=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Raising…';
       try{const j=await act({action:'budget',id:h.id,budget:v.budget,version:r.version});toast(j.unchanged?'The budget is already '+j.budget:j.resumed?'Budget raised to '+j.budget+': its worker starts again':'Budget raised to '+j.budget,true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
+// restoreTask: POST restore_stale (libraos/core#1563). Retiring a finished, undelivered task that nothing
+// changed for [delivery] stale_after only marked it: nothing was deleted, it reads Stale and counts as
+// abandoned. Restore takes the mark off, so it reads and counts as it did before.
+function restorable(h){const r=h&&h.stale_retired&&h.stale_retired.restore;return !!r&&r.may!==false&&!h.read_only&&h.origin!=='host'}
+function restoreTask(h){if(!restorable(h))return;const r=h.stale_retired.restore;
+  return sheet({title:'Restore this task?',description:'“'+(h.title||h.goal||h.id)+'” was retired as stale'+(h.stale_retired.since?' on '+String(h.stale_retired.since).slice(0,10):'')+': finished, not delivered and unchanged since. Restoring it brings it back as it was, counted as open again; its history is kept either way.',action:'Restore',pending:'Restoring…',content:taskCliNote(r.command),
+    onSubmit:async()=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Restoring…';try{await act({action:'restore_stale',id:h.id});toast('Task restored',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
 function takeoverTask(h){return sheet({title:'Take this task over?',description:'Its worker has stopped. You take the task’s claim: the worker’s branch, commits and results stay, and you finish the work yourself, in its directory, with its check.',action:'Take over',pending:'Taking over…',content:taskCliNote(h.takeover.cli),
   onSubmit:async()=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Taking over…';try{const j=await act({action:'takeover',id:h.id});toast(j.next?'Taken over. Next: '+j.next:'Taken over',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
 function cancelTask(h){if(!h.cancel||!h.cancel.may||h.read_only||h.origin==='host')return;return sheet({title:'Cancel this task?',description:'“'+(h.title||h.goal||h.id)+'” is closed as cancelled, with your reason in its history. A running worker is stopped. This cannot be undone.',action:'Cancel task',cancel:'Keep task',danger:true,pending:'Cancelling…',
@@ -8148,7 +8162,11 @@ function awDetails(hid,load){const box=awSec('details');
     const chat=(d.approval_records||[]).filter(r=>r&&r.answer_via==='chat'&&r.answer_prompt),
       aprChat=chat.length?el('section',{class:'app-psec','data-sec':'approvals-chat'},el('h4',{},'Approved in chat'),...chat.map(r=>el('p',{class:'app-note','data-k':'approval-chat','data-approval':r.approval||null,'data-prompt':r.answer_prompt},
         el('code',{},r.approval||''),' ',r.answer_label||('approved in chat by '+(r.answer_by||'the person')+' ('+r.answer_prompt+')')))):null;
-    box.replaceChildren(agent,budget,delivery,...(apr?[apr]:[]),...(aprChat?[aprChat]:[]))};
+    // Retired as stale (libraos/core#1563): when, what it read before, and Restore where the snapshot allows it.
+    const sr=d.stale_retired,sh=h&&h.stale_retired?h:null,stale=sr?el('section',{class:'app-psec','data-sec':'stale'},h4('Retired as stale',sr.restore&&sr.restore.command,'Restore it in a terminal'),
+      el('p',{class:'app-note','data-k':'stale-retired'},'Finished, not delivered and unchanged'+(sr.since?' until '+String(sr.since).slice(0,10):'')+', so it was retired: counted as abandoned, nothing deleted. A new commit or pull request change restores it too.'),
+      !AW.ro&&restorable(sh)?el('div',{style:'margin-top:8px','data-app-write':''},el('button',{class:'app-btn','data-write':true,'data-restore':hid,onclick:()=>restoreTask(sh)},'Restore')):null,code(sr.restore&&sr.restore.command)):null;
+    box.replaceChildren(agent,budget,delivery,...(stale?[stale]:[]),...(apr?[apr]:[]),...(aprChat?[aprChat]:[]))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser
