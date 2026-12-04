@@ -8143,7 +8143,12 @@ function awDetails(hid,load){const box=awSec('details');
     const delivery=el('section',{class:'app-psec','data-sec':'delivery'},h4('Delivery',report,'Delivery figures in a terminal'),el('span',{class:'app-verdict','data-outcome':dl.outcome||''},dl.label),el('p',{style:'margin:6px 0 0'},dl.reason||''),code(report));
     // Approvals its worker decided itself or left to lapse (#948): the same lines handoff wait prints.
     const apr=(d.approval_lines||[]).length?el('section',{class:'app-psec','data-sec':'approvals'},el('h4',{},'Approvals closed without an answer'),...d.approval_lines.map(l=>el('p',{class:'app-note','data-k':'approval-record'},l))):null;
-    box.replaceChildren(agent,budget,delivery,...(apr?[apr]:[]))};
+    // Approvals the person gave by typing yes in an agent conversation (libraos/core#1580): the server's own
+    // label, "approved in chat by PERSON (prm-...)", naming the typed prompt that proves it.
+    const chat=(d.approval_records||[]).filter(r=>r&&r.answer_via==='chat'&&r.answer_prompt),
+      aprChat=chat.length?el('section',{class:'app-psec','data-sec':'approvals-chat'},el('h4',{},'Approved in chat'),...chat.map(r=>el('p',{class:'app-note','data-k':'approval-chat','data-approval':r.approval||null,'data-prompt':r.answer_prompt},
+        el('code',{},r.approval||''),' ',r.answer_label||('approved in chat by '+(r.answer_by||'the person')+' ('+r.answer_prompt+')')))):null;
+    box.replaceChildren(agent,budget,delivery,...(apr?[apr]:[]),...(aprChat?[aprChat]:[]))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser
