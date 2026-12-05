@@ -1402,6 +1402,7 @@ select.appnt-input{height:34px;padding-right:28px}
 .app-psec dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.app-psec dt{color:var(--o-mfg)}.app-psec dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .app-psec code,.app-cli{font:11px/16px var(--o-mono);color:var(--o-mfg);overflow-wrap:anywhere}.app-cli{display:block;margin-top:4px}
 .app-psec [data-k="approval-chat"]{overflow-wrap:anywhere}
+.app-blocked{margin:0 0 6px;padding-left:16px}.app-blocked li{overflow-wrap:anywhere}
 .app-meter{height:6px;margin:6px 0 4px;border-radius:3px;background:var(--o-muted);overflow:hidden}.app-meter>i{display:block;height:100%;background:var(--o-ok)}
 .app-psec[data-warn] .app-meter>i{background:var(--o-warn)}.app-psec[data-over] .app-meter>i{background:var(--o-red)}
 .app-bwarn{margin:6px 0 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--o-warn) 14%,transparent);color:var(--o-fg);line-height:16px}
@@ -8202,7 +8203,15 @@ function awDetails(hid,load){const box=awSec('details');
     const sr=d.stale_retired,sh=h&&h.stale_retired?h:null,stale=sr?el('section',{class:'app-psec','data-sec':'stale'},h4('Retired as stale',sr.restore&&sr.restore.command,'Restore it in a terminal'),
       el('p',{class:'app-note','data-k':'stale-retired'},'Finished, not delivered and unchanged'+(sr.since?' until '+String(sr.since).slice(0,10):'')+', so it was retired: counted as abandoned, nothing deleted. A new commit or pull request change restores it too.'),
       !AW.ro&&restorable(sh)?el('div',{style:'margin-top:8px','data-app-write':''},el('button',{class:'app-btn','data-write':true,'data-restore':hid,onclick:()=>restoreTask(sh)},'Restore')):null,code(sr.restore&&sr.restore.command)):null;
-    box.replaceChildren(agent,budget,delivery,stale,...approvalDetailSections(d,true))};
+    // Blocked connections (libraos/core#1542) lists the hosts a cloud job's network refused.
+    // Render runner-provided host names as text.
+    const connections=Array.isArray(d.blocked_connections)?d.blocked_connections:[],reasonLabels={not_allowed:'Not allowed',unreachable:'Unreachable'};
+    const blocked=connections.length?el('section',{class:'app-psec','data-sec':'blocked'},h4('Blocked connections'),
+      el('ul',{class:'app-blocked'},connections.map(b=>{
+        const requests=Number(b.requests)||0,reason=Object.hasOwn(reasonLabels,b.reason)?reasonLabels[b.reason]:'Other';
+        return el('li',{'data-k':'blocked-host','data-reason':b.reason||null},el('code',{},String(b.host||'')),' · ',reason,' · ',requests+(requests===1?' request':' requests'))})),
+      d.blocked_connections_hint?el('p',{class:'app-note','data-k':'blocked-hint'},d.blocked_connections_hint):null):null;
+    box.replaceChildren(agent,budget,delivery,stale,blocked,...approvalDetailSections(d,true))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser
