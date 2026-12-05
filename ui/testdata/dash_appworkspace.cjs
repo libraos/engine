@@ -18,7 +18,7 @@ const files={files:[{path:'a.txt',changed:'modified',size:20},{path:'src/new.ts'
 const checks={check:'go test ./...',runs:[{result:'passed',actor:'worker',at:now,tests:'12 tests',revert_test:'not evidence: the added tests pass without the change'}]};
 const detail=(frac,o)=>({handoff:'hof-w1',state:'claimed',show:'agentd handoff show hof-w1',tool:'claude',model:'claude-opus-5-5',branch:'agentd/hof-w1',cost:{minutes:9,usd:1.5},
   budget:{cap:'10m',used:Math.round(frac*10)+' of 10 min',fraction:frac,warn:frac>=0.85,over:frac>=1,warn_at:0.85,raise:'agentd handoff budget hof-w1 --budget 10m'},delivery:{outcome:'open',reason:'Still claimed: it is judged once it ends.',report:'agentd factory report'},approval_lines:['hof-w1 done; approval apr-w1 decided by worker: A ("no answer in 25m"). Override: open a follow-up.'],...o});
-let frac=0.9,hits={},posts=[],reviewOver={};
+let frac=0.9,hits={},posts=[],reviewOver={},detailOver={};
 const workitem=id=>({tree:[{id,log:[{note:'report: tests pass '+evil,ago:'2m',actor:'w-'+id},{note:'message m1 from user alice to its worker w: please add a test',ago:'1m'},{note:'claimed',ago:'5m',actor:'w-'+id}]}]});
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
 const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','utf8'),{url:'http://127.0.0.1:21470/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
@@ -34,7 +34,7 @@ const dom=new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'/../dash.html','
   else if(u.pathname==='/api/review')body=reviewOver[id]||{...review,handoff:id,branch:'agentd/'+id};
   else if(u.pathname==='/api/files')body=u.searchParams.get('path')?{text:'# readme',size:8}:files;
   else if(u.pathname==='/api/checks')body=checks;
-  else if(u.pathname==='/api/taskdetail')body=detail(frac,{handoff:id});
+  else if(u.pathname==='/api/taskdetail')body=detail(frac,{handoff:id,...detailOver});
   else if(u.pathname==='/api/workitem')body=workitem(id);
   else if(u.pathname==='/api/taskmsg')body={may:id==='hof-w1',live:true};
   else if(u.pathname==='/api/log')body={lines:['line one','line two '+evil],running:false};
@@ -102,6 +102,20 @@ const shown=n=>{for(let x=n;x&&x!==doc;x=x.parentElement)if(x.hidden)return fals
  // Under 85% there is no warning; at its cap it is over.
  frac=0.2;w.awDetails('hof-w1',true);await settle();assert(!q('[data-sec="budget"][data-warn]',panel('details'))&&!q('.app-bwarn',panel('details')),'warned at 20%');
  frac=1.1;w.awDetails('hof-w1',true);await settle();assert(q('[data-sec="budget"][data-over]',panel('details'))&&q('[data-k="budget-over"]',panel('details')),'not over at 110%');
+ // #1542: Details shows each blocked host as text with its reason, count and the server's hint.
+ assert(!q('[data-sec="blocked"]',dt),'blocked connections with none');
+ const hint="Blocked connections are hosts this job's network refused. not_allowed: add it to the project's network settings in Console.";
+ detailOver={blocked_connections:[{host:'cdn.playwright.dev',reason:'not_allowed',requests:3},{host:'api.example.com',reason:'unreachable',requests:1},{host:evil,reason:'constructor',requests:2}],
+  blocked_connections_hint:hint};
+ w.awDetails('hof-w1',true);await settle();const bsec=q('[data-sec="blocked"]',dt);assert(bsec,'no Blocked connections section');
+ assert.equal(dt.childNodes.length,dt.children.length,'stray text outside Details sections');
+ assert.equal(q('h4',bsec).textContent,'Blocked connections');
+ assert.deepEqual(qa('[data-k="blocked-host"]',bsec).map(r=>r.textContent),['cdn.playwright.dev · Not allowed · 3 requests','api.example.com · Unreachable · 1 request',evil+' · Other · 2 requests']);
+ assert(!q('img',bsec),'a host went in as HTML');assert.equal(q('[data-k="blocked-hint"]',bsec).textContent,hint);
+ detailOver.blocked_connections=[];w.awDetails('hof-w1',true);await settle();
+ assert(!q('[data-sec="blocked"],[data-k="blocked-hint"]',dt),'blocked connections with an empty list');
+ assert.equal(dt.childNodes.length,dt.children.length,'stray text outside Details sections');
+ detailOver={};
  // Another person's task: read only. Session, Log and diffs; no terminal, message box, actions or push.
  doc.dispatchEvent(new w.CustomEvent('app-task',{detail:{id:'hof-w2',mine:false,readOnly:true}}));await settle();
  assert.deepEqual(tabText(),['Session']);assert(!q('.app-msgbar textarea',body),'a message box on another’s task');assert(/read only/.test(body.textContent));
