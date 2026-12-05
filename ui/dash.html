@@ -194,7 +194,20 @@ details.tech{font-size:var(--fs-s);color:var(--mute);min-width:0;overflow-wrap:a
 .foreman-next{display:grid;gap:4px;font-size:var(--fs-s)}.foreman-cmd{min-width:0;overflow-wrap:anywhere}.foreman-cmd code{white-space:pre-wrap;overflow-wrap:anywhere}
 .ib-more{display:block;padding:10px 16px;border-top:1px solid var(--line);font-size:var(--fs-s)}.ib-list>.ib-more:first-child{border-top:0}
 /* Phone: one pane at a time. The list, until an item is opened; then its detail, with a link back. */
-@media(max-width:860px){.ib-panes{grid-template-columns:minmax(0,1fr)}.ib-panes.picked .ib-list,.ib-panes:not(.picked) .ib-detail{display:none}.ib-back{display:inline-block;min-height:36px}.ib-detail{position:static}.ib-pick{grid-template-columns:minmax(0,1fr)}.ib-detail .kact button,.ib-detail .kact a{min-height:36px}}
+@media(max-width:860px){.ib-panes{grid-template-columns:minmax(0,1fr)}.ib-panes.picked .ib-list,.ib-panes:not(.picked) .ib-detail{display:none}.ib-back{display:inline-block;min-height:44px}.ib-detail{position:static}.ib-pick{grid-template-columns:minmax(0,1fr)}.ib-detail .kact button,.ib-detail .kact a{min-height:44px}}
+/* Plain wording (region:plain-summary): three lines led by the task's name, a worker's words as a quotation, details collapsed.
+   A grouped row's count, information-only rows apart, batch answers and standing approvals (region:inbox-groups). */
+.plain-sum{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.plain-sum p{margin:0}.plain-line+.plain-line{color:var(--mute)}
+.plain-quote{margin:4px 0;padding:6px 12px;border-left:3px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}.plain-quote footer{color:var(--mute);font-size:var(--fs-s);margin-top:2px}
+.plain-details ul{margin:4px 0 0;padding-left:18px;display:grid;gap:2px}.plain-details li{overflow-wrap:anywhere;white-space:pre-wrap}
+.ib-line{font-size:var(--fs-s);color:var(--mute);overflow-wrap:anywhere}.ib-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:var(--panel);color:var(--fg);font-size:var(--fs-xs);line-height:16px}
+.ib-info-head{margin:0;padding:10px 16px 6px;border-top:1px solid var(--line);font-size:var(--fs-s);font-weight:500;color:var(--mute)}.ib-list>.ib-info-head:first-child{border-top:0}
+.ib-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}.ib-tools .field-hint{flex:1 1 160px}
+.ib-standing{display:grid;gap:6px;padding:12px 16px;border-top:1px solid var(--line)}.ib-standing h3{margin:0;font-size:var(--fs-m)}.ib-standing ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ib-standing li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:var(--fs-s);overflow-wrap:anywhere}.ib-standing li code{overflow-wrap:anywhere;white-space:pre-wrap}
+.batch-list{margin:0;padding-left:20px;max-height:40vh;overflow:auto;display:grid;gap:6px;font-size:var(--fs-s)}.batch-list li{overflow-wrap:anywhere;white-space:pre-wrap}.batch-list small{display:block;color:var(--mute)}
+/* Phone (360px and up): every control of these is a 44px touch target and wraps instead of overflowing. */
+@media(max-width:860px),(pointer:coarse){[data-group-answer],[data-trust],[data-batch],[data-standing-revoke],[data-standing-copy],.plain-details>summary,.ib-tools button,.ib-standing button{min-height:44px;min-width:44px}.ib-tools button,[data-group-answer]{flex:1 1 140px}.ib-detail .kact{flex-wrap:wrap}}
 /* end:css-inbox */
 /* region:css-openpr: a worker's change and its draft PR */
 .openpr{margin:8px 0}.openpr h5{margin:4px 0}.openpr-actions{margin:6px 0}
@@ -387,7 +400,7 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 .cards .kcard.sub{border-left:2px solid var(--line)}.kcol .kcard.sub{padding-left:12px}
 .ktop{display:flex;gap:12px;align-items:flex-start;min-width:0}
 .ktitle{flex:1;min-width:0;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:var(--fg)}
-.ktitle{font-size:13px}.ktitle button.linkish{text-align:left;font-size:inherit;line-height:inherit;white-space:normal}.ktitle a{color:var(--fg)}
+.kprogress{font-size:12px;color:var(--mute);overflow-wrap:anywhere}.ktitle{font-size:13px}.ktitle button.linkish{text-align:left;font-size:inherit;line-height:inherit;white-space:normal}.ktitle a{color:var(--fg)}
 .kmeta{font-size:12px;color:var(--mute);display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0}.kmeta code{overflow-wrap:anywhere}.kmeta .age{margin-left:auto;white-space:nowrap;color:var(--mute)}
 .kmeta .linkish{color:var(--mute);font-size:12px}.kmeta .age{order:2}.kmeta .kact{order:3;margin-left:0}
 .krow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--mute)}
@@ -2804,7 +2817,7 @@ function teamItem(o){const here=location.hash===o.href,kids=[o.dot?el('span',{cl
 // holding a claimed handoff. Each with the task it is on.
 function teamWorking(d){const roles=(TEAM.lists||{}).handoff_roles||{},open=d.handoff_list||[],sessions=(d.sessions||[]).filter(s=>!isDash(s)),seen=new Set(),out=[];
   const row=(s,h)=>{const live=liveOf(s&&s.id,h),role=h&&roles[h.id],wait=live&&(live.key==='wait'||live.key==='stalled');
-    return {name:role||(s?s.host_name||s.label||s.id:h?toolName(h.worker)+' worker':''),task:h?h.title||h.goal||h.id:s.task||shortPath(s.cwd)||'no task named',session:s,handoff:h,role,live,wait,
+    return {name:role||(s?s.host_name||s.label||s.id:h?toolName(h.worker)+' worker':''),task:h?taskName(h):s.task||shortPath(s.cwd)||'no task named',session:s,handoff:h,role,live,wait,
       href:s?teamHref('session',s.id):role?teamHref('role',role):null,dot:wait?'stale':live&&live.key==='idle'?'idle':'busy',
       status:wait?live.text:live?live.text:'active'}};
   for(const h of open){if(h.worker_state!=='blocked'&&!(h.dispatched&&(h.attempts||[]).some(a=>a.running)))continue;const s=h.claimer?sessions.find(x=>x.id===h.claimer):null;if(s)seen.add(s.id);out.push(row(s,h))}
@@ -2836,7 +2849,7 @@ function teamRunUsd(x){if(x.usd!==undefined)return (x.floor?'≥ ':'')+'$'+x.usd
 function teamModel(d){const f=d.role,last=d.last_run;if(last)return (last.model||"unknown")+(d.kind==="session"?"":" (last run)");if(f&&f.model)return f.model+" (configured)";return "unknown"}
 function teamNow(d){const dash=lastDash||{},{rows}=needItems(dash),openPR=openPRSet(dash);
   return (d.now||[]).map(x=>{const h=(dash.handoff_list||[]).find(y=>y.id===x.id)||x,needs=rows.get(x.id)||[],who=h.state==='held'?h.from:h.claimer,live=liveOf(who,h),status=statusOf(h,needs,openPR),run=(h.attempts||[]).filter(a=>a.running).pop();
-    return el('div',{class:'tm-row'},taskStatus(h.mark?h:x,status,live&&live.key==='working',live&&live.text),el('div',{class:'tm-main'},el('button',{type:'button',class:'linkish','data-tk':'n-'+x.id,title:x.id,onclick:()=>showWorkItem(x.id)},cardTitle(h.title||h.goal||x.goal)),el('span',{class:'tm-why'},live?live.text:h.state==='blocked'?'waiting on another task':h.worker?toolName(h.worker)+' worker':'')),
+    return el('div',{class:'tm-row'},taskStatus(h.mark?h:x,status,live&&live.key==='working',live&&live.text),el('div',{class:'tm-main'},el('button',{type:'button',class:'linkish','data-tk':'n-'+x.id,title:x.id,onclick:()=>showWorkItem(x.id)},cardTitle(h.task_name||h.goal_for_worker?taskName(h):h.title||h.goal||x.goal)),el('span',{class:'tm-why'},live?live.text:h.state==='blocked'?'waiting on another task':h.worker?toolName(h.worker)+' worker':'')),
       el('span',{class:'tm-fig'},run&&run.minutes!==undefined?'started '+fmtMin(run.minutes)+' ago':'updated '+(h.updated_ago||x.updated_ago)+' ago'),el('button',{type:'button','data-tk':'o-'+x.id,onclick:()=>showWorkItem(x.id)},'Open'))})}
 function teamRecent(d){const dash=lastDash||{},openPR=openPRSet(dash);
   return (d.recent||[]).map(r=>{const status=statusOf(r,[],openPR),usd=teamRunUsd(r),why=r.failed?[r.end_reason&&r.end_reason!=='done'?word(r.end_reason):'',r.check&&r.check!=='passed'?'check '+r.check:''].filter(Boolean).join(', '):'';
@@ -3113,7 +3126,7 @@ if($('repo-add'))$('repo-add').onsubmit=repoAddSubmit;
 const OPENPR={};
 function openPRLoad(hid,force){const c=OPENPR[hid]||(OPENPR[hid]={});if(c.loading)return c.loading;if(!force&&c.data&&Date.now()-c.at<15000)return Promise.resolve(c);
   c.loading=fetch('/api/review?id='+encodeURIComponent(hid),{cache:'no-store',headers:auth()}).then(async r=>{if(r.status===401)dropToken();if(!r.ok)throw new Error((await r.text())||'HTTP '+r.status);c.data=await r.json();c.error=''}).catch(e=>{c.error=errorText(e)}).then(()=>{c.at=Date.now();c.loading=null;return c});return c.loading}
-function openPRSummaryText(s){if(!s)return '';const n=s.files||0;return [n+(n===1?' file':' files')+' changed, +'+(s.added||0)+' −'+(s.deleted||0),s.check?'check '+words(s.check):'',s.minutes?'took '+fmtMin(s.minutes):'',s.dollars&&!/^unknown/.test(s.dollars)?'cost '+s.dollars:''].filter(Boolean).join(' · ')}
+function openPRSummaryText(s){if(!s||typeof s!=='object'||Array.isArray(s.lines))return '';const n=s.files||0;return [n+(n===1?' file':' files')+' changed, +'+(s.added||0)+' −'+(s.deleted||0),s.check?'check '+words(s.check):'',s.minutes?'took '+fmtMin(s.minutes):'',s.dollars&&!/^unknown/.test(s.dollars)?'cost '+s.dollars:''].filter(Boolean).join(' · ')}
 function openPRSummaryOf(d){return {files:(d.files||[]).length,added:d.added,deleted:d.deleted,check:d.check,minutes:d.minutes,dollars:d.dollars}}
 // What a person opened stays open across the redraws, per handoff.
 function openPRKeep(hid,key,n){const c=OPENPR[hid]||(OPENPR[hid]={}),o=c.open||(c.open=new Set());if(o.has(key))n.open=true;n.addEventListener('toggle',()=>{if(n.open)o.add(key);else o.delete(key)});return n}
@@ -3465,6 +3478,10 @@ function handoffMark(h,status,attention,entry){
 // doneMark: a finished task's mark: the server's, else Failed when its worker failed, else Done.
 function doneMark(x){return markOf(x&&x.mark)?x.mark:x&&x.failed?'failed':'done'}
 var MARK_PICK='',MARK_LEGEND=false;
+// plainStatusEl: a task's one status from the server's short list (task_statuses), with its mark's glyph and colour;
+// the reason is the card's progress line. A status not on the server's list is not shown as one.
+function plainStatusEl(o){const list=(lastDash&&lastDash.task_statuses)||[],ok=!list.length||list.includes(o.taskStatus);if(!ok)return taskStatus(o,o.status,o.live,o.liveTitle);const m=markOf(o.mark);
+  return el('span',{class:'tmark'+(m?' m-'+m.key:''),'data-mark':m?m.key:null,'data-status':o.taskStatus,title:o.progress||o.taskStatus},m?el('i',{class:'tm-g','aria-hidden':'true'},m.glyph):null,capFirst(o.taskStatus))}
 function markEl(key){const m=markOf(key);if(!m)return null;return el('span',{class:'tmark m-'+key,'data-mark':key,title:m.help},el('i',{class:'tm-g','aria-hidden':'true'},m.glyph),m.word)}
 // taskStatus: a task's mark when the server sent one, else the status it drew before.
 function taskStatus(x,key,live,title){return x&&markOf(x.mark)?markEl(x.mark):key?statusEl(key,live,title):null}
@@ -3502,7 +3519,12 @@ const TRIGGER_GOAL=/^(?:Issue (\S+) (?:was opened, and every new issue in \S+ is
 function shortRef(ref){ref=String(ref||'');if(isLinearRef(ref))return ref.slice(7);const m=/^[\w.-]+\/([\w.-]+)#(\d+)$/.exec(ref);return m?m[1]+'#'+m[2]:ref}
 function firstSentence(t){t=String(t||'').split('\n').find(l=>l.trim())||'';const re=/[.!?](?=\s|$)/g;let m;
   while((m=re.exec(t))){const head=t.slice(0,m.index+1).trim();if(head.length>=20&&!/\b(?:e\.g|i\.e|etc|vs|cf)\.$/i.test(head))return head}return t.trim()}
-function taskTitleText(h){h=h||{};const t=String(h.title||'');if(t&&!TRIGGER_GOAL.test(t))return t;const g=String(h.goal||t),m=TRIGGER_GOAL.exec(g);
+// taskName: what a person reads as a task's name. A server with plain wording sends task_name (its issue's
+// title, else its goal's first line, never the worker's prompt) and goal_for_worker when the goal is addressed
+// to the worker: then the goal is never the name, and the issue's ref or the id stands in. A server without
+// these fields keeps today's title, else goal, else id.
+function taskName(h){h=h||{};if(h.task_name)return String(h.task_name);if(h.goal_for_worker){const is=refList(h.issues&&h.issues.length?h.issues:h.issue);return String(h.title||(is.length?'Issue '+shortRef(is[0]):h.id||''))}return String(h.title||h.goal||h.id||'')}
+function taskTitleText(h){h=h||{};if(h.task_name||h.goal_for_worker)return taskName(h);const t=String(h.title||'');if(t&&!TRIGGER_GOAL.test(t))return t;const g=String(h.goal||t),m=TRIGGER_GOAL.exec(g);
   if(m&&m[1])return 'Issue '+shortRef(h.issue||m[1]);if(m&&m[2])return 'CI went red on PR '+shortRef(m[2]);return firstSentence(g)||String(h.id||'')}
 function taskTitle(h){return cardTitle(taskTitleText(h))}
 // taskLead: what a card's title line starts with, so the number is seen first: its issue's short ref,
@@ -3597,7 +3619,8 @@ function cardStage(stage){return /^(review|validate)$/.test(stage||'')?el('span'
 function card(o){
   const title=o.link?el('a',{href:o.link},o.title):o.href?el('a',{href:o.href,target:'_blank',rel:'noopener'},o.title):o.open?el('button',{class:'linkish',title:'Open in the panel',onclick:o.open},o.title):o.title;
   return el('article',{class:'kcard'+(o.sub?' sub':''),'data-ref':o.ref||''},
-    el('div',{class:'ktop'},el('div',{class:'ktitle',title:o.full||o.title},title),taskStatus(o,o.status,o.live,o.liveTitle)),
+    el('div',{class:'ktop'},el('div',{class:'ktitle',title:o.full||o.title},title),o.taskStatus?plainStatusEl(o):taskStatus(o,o.status,o.live,o.liveTitle)),
+    o.taskStatus&&o.statusReason?el('div',{class:'kprogress','data-progress':''},o.progress||o.taskStatus+': '+o.statusReason):null,
     el('div',{class:'kmeta'},...(o.meta||[]).filter(Boolean),o.age?el('span',{class:'age'},o.age+' ago'):null),
     ...(o.rows||[]).filter(Boolean))}
 function endTick(a){const r=a.end_reason||'';
@@ -3728,7 +3751,12 @@ function apForeman(x){const ap=bs=>{for(const b of bs)if(b&&b.tagName==='BUTTON'
 // end:foreman-stops
 // One row of what waits on the user: an inbox item, a pending approval or
 // an issue. The kind is a muted word before the text, the actions on the right.
-function needNorm(x){return x.what==='approval'?{kind:'approval',id:x.ref,approval:x.ref,title:x.title,from:x.from,handoff:x.handoff,about:x.about,age:x.age,read:true,approvalOnly:true,can_answer:x.can_answer,required_role:x.required_role,answer_hint:x.answer_hint,self:x.self===true,spec:x.spec,mine:x.mine,votes:x.votes}:x}
+function needNorm(x){return x.what==='approval'?{kind:'approval',id:x.ref,approval:x.ref,title:x.title,from:x.from,handoff:x.handoff,about:x.about,age:x.age,read:true,approvalOnly:true,can_answer:x.can_answer,required_role:x.required_role,answer_hint:x.answer_hint,self:x.self===true,spec:x.spec,mine:x.mine,votes:x.votes,summary:x.summary,standing_scope:x.standing_scope}:x}
+// plainLines (region:plain-summary), groupAnswerable and trustButton (region:inbox-groups) live here, beside the rows that use them.
+function plainLines(sum){return sum&&Array.isArray(sum.lines)?sum.lines.filter(l=>typeof l==='string'&&l.trim()):[]}
+function groupAnswerable(x){const g=x&&x.group;return !!g&&g.needs_action&&g.approvals.length>1&&x.kind!=='spec'&&!foremanAsk(x)&&pageMay('inbox_group_answer')}
+function trustButton(x){if(!x||!x.approvalOnly||typeof x.standing_scope!=='string'||!x.standing_scope||x.can_answer===false||x.self||!USER||!CAN()||!pageMay('approval_standing_add'))return null;
+  return el('button',{type:'button','data-write':true,'data-trust':x.approval,onclick:()=>trustSheet(x)},'Approve and trust the rest of this epic')}
 // Core names the person on a task record as answer_by and on an answered Inbox item as from.
 function approvalChatLabel(x,person){if(!x||x.answer_via!=='chat'||!x.answer_prompt)return '';
   return x.answer_label||'approved in chat by '+(x.answer_by||person||'the person')+' ('+x.answer_prompt+')'}
@@ -3745,14 +3773,15 @@ function approvalVotesLine(v,cls){if(!v||!v.needed)return null;const vs=v.voters
 // {inbox:true} is an Inbox row, which has no card: it gets the work item's own buttons.
 function needActs(x,extra){
   if(x.synthetic)return [el('a',{href:itemHash(null,x.handoff)},'Open work item')];
-  if(PENDING[x.id]||PENDING[x.approval])return [el('span',{class:'mute',role:'status'},PENDING[x.id]||PENDING[x.approval])];
+  if(PENDING[x.id]||PENDING[x.approval]||x.ikey&&PENDING[x.ikey])return [el('span',{class:'mute',role:'status'},PENDING[x.id]||PENDING[x.approval]||PENDING[x.ikey])];
+  if(groupAnswerable(x))return groupAnswerActs(x,extra);
   const visible=[...((extra||{}).visible||[]).filter(Boolean)],more=[...((extra||{}).more||[]).filter(Boolean)],late=[],detail=!!(extra&&extra.detail),h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff);
   // A failed or expired item's next step is a button, not a command: the work item's own Start again or Dispatch.
   if(extra&&extra.inbox&&h&&(x.kind==='failed'||x.kind==='stale'))visible.push(...handoffWorkerActions(lastDash||{},h));
   if(x.approvalOnly&&x.can_answer===false)visible.push(el('span',{class:'mute'},x.self?capFirst(x.answer_hint||'waiting for someone else to answer'):'Waiting for '+(x.required_role?'a '+x.required_role:'an owner')+' to answer; your role cannot'+(x.answer_hint?': '+x.answer_hint:'')));
   else if(foremanAsk(x))visible.push(...foremanAnswerActs(x));
   else if((x.approvalOnly||x.kind==='spec'&&x.approval)&&!pageMay('approval_answer'))visible.push(el('span',{class:'mute','data-where':'approval'},'The app does not answer approvals. Answer it in the dash, or at your own terminal: '+CLI+' approval answer '+x.approval+' --approve (or --reject)'));
-  else if(x.approvalOnly||x.kind==='spec'&&x.approval){const [yes,no,own]=approvalActs(x.approval,x.title,x.from,x.approvalOnly?x.self:undefined);visible.push(yes,no);if(own)more.push(own)}
+  else if(x.approvalOnly||x.kind==='spec'&&x.approval){const [yes,no,own]=approvalActs(x.approval,x.title,x.from,x.approvalOnly?x.self:undefined);visible.push(yes,no);if(own)more.push(own);const trust=trustButton(x);if(trust)(detail?visible:more).push(trust)}
   if(x.kind==='blocked'){const h=((lastDash||{}).handoff_list||[]).find(h=>h.id===x.handoff),sid=x.claimer||h&&h.claimer;if(sid)visible.unshift(el('a',{href:teamHref('session',sid),onclick:()=>inboxRead(x)},'Open session'));else if(x.handoff)visible.unshift(el('a',{href:itemHash(null,x.handoff),onclick:()=>inboxRead(x)},'Open work item'))}
   else if(x.kind==='ready'&&foremanStop(x)&&x.handoff)visible.unshift(el('a',{href:itemHash(null,x.handoff),onclick:()=>inboxRead(x)},'Open work item'));
   else if(x.handoff)more.push(el('a',{href:itemHash(null,x.handoff),onclick:()=>inboxRead(x)},'Open work item'));
@@ -3803,7 +3832,7 @@ function workerReport(x){const t=String(x&&x.report_note||'').trim();if(!t)retur
 function needRow(x,extra,onCard){
   if(x.what==='issue')return el('div',{class:'krow'},el('span',{class:'why'},el('span',{class:'k'},'Issue '),el('a',{href:ghHref(x.ref,'issue'),target:'_blank',rel:'noopener'},x.ref),' ',x.title),el('span',{},x.age+' ago, reply on GitHub'));
   x=needNorm(x);const acts=needActs(x,extra);
-  const chat=inboxChatAnswer(x),failed=x.kind==='failed',fstop=foremanStop(x),text=chat?chat.label:(failed||fstop&&x.kind==='stopped')&&x.failure?capFirst(plainText(words(x.failure))):cardTitle(words(x.title));
+  const chat=inboxChatAnswer(x),failed=x.kind==='failed',fstop=foremanStop(x),text=chat?chat.label:(failed||fstop&&x.kind==='stopped')&&x.failure?capFirst(plainText(words(x.failure))):plainLines(x.summary).length?plainLines(x.summary)[0]:cardTitle(words(x.title));
   const kind=fstop?foremanTag(x)[0].toLowerCase()+(x.kind==='stopped'?':':''):x.kind==='blocked'?'worker blocked':failed?'Could not finish:':x.kind==='spec'?'spec approval':x.kind==='validator'?'validator waiting':x.kind==='linked_done'?'linked work finished':x.kind==='improve'?'proposal':x.kind==='review'?'ready for review':x.kind==='result'?'report ready':x.kind==='stale'?'expired':x.kind==='approval'?'approval':'answered';
   const from=x.from&&!chat?[x.kind==='answered'?'by ':'from ',sessLink(x.from)]:null;
   // On a card the card says when. Keep failures and approval labels whole.
@@ -3842,8 +3871,8 @@ const ATTENTION_GROUP_OPEN=new Set();
 function attentionGroups(scope,stale,others){
   const group=(key,label,rows)=>{const id=scope+':'+key,node=el('details',{class:'finished','data-attention-group':key,open:ATTENTION_GROUP_OPEN.has(id)},
     el('summary',{},label+' ('+rows.length+')'),el('ul',{class:'ov-need-rows'},rows.map(h=>el('li',{'data-ref':h.id},
-      scope==='app-tasks'?el('button',{type:'button',class:'linkish',onclick:()=>appTaskOpen(h.id)},cardTitle(h.title||h.goal||h.id)):
-        el('a',{href:itemHash(null,h.id),title:h.title||h.goal},cardTitle(h.title||h.goal||h.id)),
+      scope==='app-tasks'?el('button',{type:'button',class:'linkish',onclick:()=>appTaskOpen(h.id)},cardTitle(taskName(h))):
+        el('a',{href:itemHash(null,h.id),title:taskName(h)},cardTitle(taskName(h))),
       h.attention_status==='stale'?el('span',{class:'tm-why',title:h.stale_at},(h.other_mirror?'Stale · ':'')+'Last changed '+h.stale_age+' ago'):null,
       h.origin==='host'||h.read_only?el('span',{class:'tm-why'},h.host?'act on host '+h.host:'Read only'):h.attention_status==='stale'&&CAN()?[restorable(h)?el('button',{type:'button','data-write':true,'data-restore':h.id,title:'Same as: '+h.stale_retired.restore.command,onclick:()=>restoreTask(h)},'Restore'):null,
         h.cancel&&h.cancel.may?el('button',{type:'button','data-write':true,onclick:()=>cancelTask(h)},'Cancel'):null]:null))));
@@ -3854,7 +3883,7 @@ function attentionGroups(scope,stale,others){
 }
 function attentionOtherNeeds(others){return new Map([...others].map(([owner,rows])=>[owner,rows.filter(h=>h.attention_status)]))}
 function attentionInboxLink(x){const chat=inboxChatAnswer(x);return el('a',{class:'ag-row',href:inboxHref('needs',inboxKey(x))},
-  el('span',{class:'ag-title','data-approval-answer':chat?'':null},chat?chat.label:cardTitle(x.title||x.ref||x.id)))}
+  el('span',{class:'ag-title','data-approval-answer':chat?'':null},chat?chat.label:plainLines(x.summary).length?plainLines(x.summary)[0]:cardTitle(x.title||x.ref||x.id)))}
 // inboxSets is what the page and its badge both read, so they cannot disagree. A spec
 // waiting for an answer arrives twice, as its approval and as its inbox row, and is one
 // row here. Expired items keep to their own filter: a backlog of old offers must not push
@@ -3863,12 +3892,13 @@ function inboxSets(d){
   const items=needItems(d),all=items.all.slice();
   if(d.attention_version)for(const [id,{h,status,notice}] of attentionModel(d,items).needs)if(h&&!notice)all.push({synthetic:true,id:'attention:'+id,handoff:id,kind:status==='failed'?'failed':'attention',title:taskTitleText(h),read:true,mine:h.mine});
   const asked=new Set(all.filter(x=>x.what==='approval').map(x=>x.ref)),specs=new Set(all.filter(x=>x.kind==='spec').map(x=>x.approval)),
-    tier=x=>x.kind==='blocked'?0:x.kind==='failed'||x.kind==='stopped'&&foremanStop(x)?1:x.what==='approval'||x.kind==='spec'||foremanAsk(x)?2:x.what==='issue'?4:3,
+    tier=x=>x.kind==='blocked'?0:x.kind==='failed'||x.kind==='stopped'&&foremanStop(x)?1:x.what==='approval'||x.approvalOnly||x.kind==='spec'||foremanAsk(x)?2:x.what==='issue'?4:3,
     rows=all.filter(x=>!(x.kind==='spec'&&asked.has(x.approval))).map(x=>x.what==='approval'&&specs.has(x.ref)?{...x,spec:true}:x).map((x,i)=>[x,i]).sort((a,b)=>tier(a[0])-tier(b[0])||a[1]-b[1]).map(a=>a[0]),
-    needs=rows.filter(x=>x.kind!=='stale'&&x.can_answer!==false),open=new Map((d.handoff_list||[]).map(h=>[h.id,h])),
+    grouped=inboxGroupRows(d,rows),
+    needs=grouped.rows.filter(x=>x.kind!=='stale'&&x.can_answer!==false),open=new Map((d.handoff_list||[]).map(h=>[h.id,h])),
     // An approval reaches whoever can answer it. On someone else's work it is not Mine; with nobody named on it, the server's mine stands.
     others=x=>{if(!d.user||x.what!=='approval')return false;const h=open.get(x.handoff),s=[...(d.sessions||[]),...(d.left||[])].find(y=>y.id===x.from),who=(h?[h.from_user,h.to_user,h.claimer_user]:[(s||{}).user]).filter(Boolean);return who.length>0&&!who.includes(d.user)};
-  return {needs,approvals:needs.filter(x=>tier(x)===2),blocked:needs.filter(x=>x.kind==='blocked'),failed:needs.filter(x=>x.kind==='failed'),mine:needs.filter(x=>x.mine!==false&&!others(x)),expired:rows.filter(x=>x.kind==='stale')}}
+  return {needs,approvals:needs.filter(x=>tier(x)===2),blocked:needs.filter(x=>x.kind==='blocked'),failed:needs.filter(x=>x.kind==='failed'),mine:needs.filter(x=>x.mine!==false&&!others(x)),expired:grouped.rows.filter(x=>x.kind==='stale'),info:grouped.info}}
 // inboxUnreadDot: an inbox row not yet read, which is what draws the blue dot.
 // Approvals and issues have no read state and no dot, so they are never unread.
 function inboxUnreadDot(x){return !x.what&&!x.read}
@@ -3890,11 +3920,11 @@ let inboxFilter='needs',inboxSel='',inboxPicked=false;
 // item on the right with what it asks, what its task has done so far and the
 // action in place. The selection is the address's ?item=, so Back and a reload
 // keep it; with none, the first item shows (on a phone, the list does).
-function inboxKey(x){return x.what==='issue'?x.ref:needNorm(x).id}
+function inboxKey(x){return x.ikey||(x.what==='issue'?x.ref:needNorm(x).id)}
 function inboxHref(f,id){return '#inbox'+(f&&f!=='needs'?'/'+f:'')+(id?'?item='+encodeURIComponent(id):'')}
 function inboxTag(x){if(x.what==='issue')return ['Issue',''];x=needNorm(x);if(x.kind==='lesson'&&x.suggest_retire)return ['Suggest retire','a'];if(foremanStop(x))return foremanTag(x);return x.spec?INBOX_TAGS.spec:INBOX_TAGS[x.kind]||[x.kind]}
 // The tag says what kind of item it is, so the title names the task: its goal, else the item's own words.
-function inboxTitle(x){if(x.what==='issue')return x.title;x=needNorm(x);if(x.kind==='lesson'&&x.lesson_text&&x.lesson_text.title)return words((x.suggest_retire?'Retire? ':'')+x.lesson_text.title);if(x.kind==='lesson'&&x.suggest_retire&&x.suggest_retire.title)return words('Retire? '+x.suggest_retire.title);if(x.goal&&(x.kind==='stale'||/^(failed|review|result)$/.test(x.kind)||foremanStop(x)&&!foremanAsk(x))){const h=inboxHandoff(x);return words(taskTitleText({title:h&&h.title,goal:x.goal,issue:h&&h.issue,id:x.handoff}))}return words(x.title)}
+function inboxTitle(x){if(x.what==='issue')return x.title;x=needNorm(x);if(plainLines(x.summary).length)return plainLines(x.summary)[0];if(x.kind==='lesson'&&x.lesson_text&&x.lesson_text.title)return words((x.suggest_retire?'Retire? ':'')+x.lesson_text.title);if(x.kind==='lesson'&&x.suggest_retire&&x.suggest_retire.title)return words('Retire? '+x.suggest_retire.title);if(x.goal&&(x.kind==='stale'||/^(failed|review|result)$/.test(x.kind)||foremanStop(x)&&!foremanAsk(x))){const h=inboxHandoff(x);return words(taskTitleText({title:h&&h.title,goal:x.goal,issue:h&&h.issue,id:x.handoff}))}return words(x.title)}
 // inboxHandoff: the open (or today's done) handoff an Inbox item is about, for its title and its refs.
 function inboxHandoff(x){const id=x&&x.handoff,d=lastDash||{};return id?(d.handoff_list||[]).find(y=>y.id===id)||(x=>x?{...x,id}:null)((d.done||[]).find(y=>y.what==='handoff'&&y.ref===id)):null}
 // inboxHead: an Inbox row's title line, its task's number first (region:task-refs' taskHead).
@@ -3905,12 +3935,13 @@ function inboxRefs(raw,cls){if(raw.what==='issue')return null;const x=needNorm(r
   return taskRefs([x.handoff],[...refList(h&&h.prs),...refList(x.prs)],h?(h.issues&&h.issues.length?h.issues:h.issue):[],cls)}
 function inboxRow(raw){
   const key=inboxKey(raw),tag=inboxTag(raw),x=raw.what==='issue'?raw:needNorm(raw),chat=inboxChatAnswer(x),full=chat?chat.title:inboxTitle(raw),on=key===inboxSel,h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff);
-  return el('article',{class:'ib-row'+(raw.what!=='issue'&&!x.read?' unread':'')+(on?' on':''),'data-id':key,'data-kind':raw.what!=='issue'&&foremanStop(x)?'foreman-'+x.kind:null},
+  return el('article',{class:'ib-row'+(raw.what!=='issue'&&!x.read?' unread':'')+(on?' on':''),'data-id':key,'data-kind':raw.what!=='issue'&&foremanStop(x)?'foreman-'+x.kind:null,'data-info':x.info?'':null,'data-group':x.group&&x.count>1?x.group.id:null},
     el('a',{class:'ib-pick',href:inboxHref(inboxFilter,key),'aria-current':on?'true':null,title:full,onclick:()=>{inboxPicked=true;if(raw.what!=='issue')inboxRead(x)}},
       el('span',{class:'ib-tag '+(tag[1]||'')},tag[0]),
       el('span',{class:'ib-main'},
         el('span',{class:'ib-title'},raw.what!=='issue'&&inboxUnreadDot(x)?el('span',{class:'ib-dot',role:'img','aria-label':'Unread',title:'Unread'}):null,...inboxHead(raw,chat?chat.label:cardTitle(full))),
-        el('span',{class:'ib-sub'},raw.what==='issue'?el('span',{},raw.ref):h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):x.from&&!chat?el('span',{},x.kind==='answered'?'by ':'from ',sessLabel(x.from)):null,raw.what!=='issue'&&foremanStop(x)&&x.branch?el('code',{},x.branch):null,x.age?el('span',{},x.age+' ago'):null))),
+        ...plainLines(x.summary).slice(1).map(l=>el('span',{class:'ib-line'},l)),
+        el('span',{class:'ib-sub'},x.count>1?el('span',{class:'ib-count','data-count':x.count,title:x.count+' alike, one row'},x.count+' times'):null,raw.what==='issue'?el('span',{},raw.ref):h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):x.from&&!chat?el('span',{},x.kind==='answered'?'by ':'from ',sessLabel(x.from)):null,raw.what!=='issue'&&foremanStop(x)&&x.branch?el('code',{},x.branch):null,x.age?el('span',{},x.age+' ago'):null))),
     inboxRefs(raw,'ib-refs'))}
 // blockedHow: a blocked worker is answered in place (the answer box) or in its
 // session; the terminal command is for people at the host.
@@ -3955,11 +3986,13 @@ function inboxDetail(raw){
   if(raw.what==='issue')return [back,el('div',{},el('h3',{},raw.title),el('div',{class:'ib-dsub'},el('span',{},'Issue'),el('span',{},raw.ref),el('span',{},raw.age+' ago'),el('span',{},'reply on '+trackerName(raw.ref)))),
     el('div',{class:'kact'},el('a',{href:ghHref(raw.ref,'issue'),target:'_blank',rel:'noopener'},'Open on '+trackerName(raw.ref)))];
   const x=needNorm(raw),tag=inboxTag(raw),chat=inboxChatAnswer(x),full=chat?chat.title:inboxTitle(raw),h=x.handoff&&((lastDash||{}).handoff_list||[]).find(y=>y.id===x.handoff),goal=h&&h.goal&&words(h.goal)!==full?words(h.goal):'';
-  const head=el('div',{'data-kind':foremanStop(x)?'foreman-'+x.kind:null},el('h3',{},chat?chat.label:x.kind==='blocked'?'Worker asks: '+cardTitle(x.worker_wait||h&&h.worker_wait||full):cardTitle(full)),
+  const sum=plainLines(x.summary).length&&!chat&&x.kind!=='blocked'&&!foremanStop(x)&&!(x.kind==='lesson'&&x.lesson);
+  const head=el('div',{'data-kind':foremanStop(x)?'foreman-'+x.kind:null},el('h3',{},chat?chat.label:x.kind==='blocked'?'Worker asks: '+cardTitle(x.worker_wait||h&&h.worker_wait||full):sum?plainLines(x.summary)[0]:cardTitle(full)),
     el('div',{class:'ib-dsub'},el('span',{class:'ib-tag '+(tag[1]||'')},tag[0]),goal?el('span',{},cardTitle(goal)):null,h&&projectOf(h)?el('span',{},projectOf(h)):null,x.worker?el('span',{},toolName(x.worker)):null,
       x.from&&!chat?el('span',{},x.kind==='answered'?'by ':'from ',sessLink(x.from)):null,x.age?el('span',{},x.age+' ago'):null),inboxRefs(raw,'ib-drefs'));
   const ask=chat?[chat.request?el('div',{class:'ib-msg'},chat.request):null]:x.kind==='blocked'?[el('div',{class:'ib-msg'},x.worker_wait||h&&h.worker_wait||'The worker ended its turn and is waiting for a reply.'),workerReport(x)]:
     foremanStop(x)?foremanFacts(x):
+    sum?[plainSummaryEl(x.summary,{skipFirst:true,count:x.count,age:x.age}),(x.approvalOnly||x.kind==='spec')&&!x.ikey?inboxReleases(x):null,x.approvalOnly&&!x.ikey?approvalVotesLine(x.votes):null,x.approvalOnly||x.kind==='spec'?null:failureDetail(x),x.kind==='review'?openPRInboxLine(x):null,x.kind==='result'?resultInboxLine(x):null]:
     x.approvalOnly||x.kind==='spec'?[el('div',{class:'ib-msg'},x.title),inboxReleases(x),approvalVotesLine(x.votes)]:
     x.kind==='lesson'&&x.lesson?[lessonFacts(x)]:
     [plainText(full)!==cardTitle(full)?el('div',{class:'ib-msg'},full):null,failureDetail(x),x.kind==='review'?openPRInboxLine(x):null,x.kind==='result'?resultInboxLine(x):null];
@@ -3967,7 +4000,7 @@ function inboxDetail(raw){
 // inboxDetailDraw redraws the right pane alone; the focused control and an open
 // menu come back, and so does the caret in the answer box.
 function inboxDetailDraw(d){
-  const list=inboxSets(d)[inboxFilter],sel=list.find(x=>inboxKey(x)===inboxSel)||(!inboxPicked||!PHONE.matches?list[0]:null),pane=$('inbox-detail'),panes=$('inbox-panes');
+  const sets=inboxSets(d),list=sets[inboxFilter]||[],pool=inboxFilter==='needs'?[...list,...sets.info]:list,sel=pool.find(x=>inboxKey(x)===inboxSel)||(!inboxPicked||!PHONE.matches?list[0]||pool[0]:null),pane=$('inbox-detail'),panes=$('inbox-panes');
   const a=document.activeElement,inside=pane.contains(a),label=inside&&(a.getAttribute('aria-label')||a.textContent),caret=inside&&a.tagName==='TEXTAREA'?[a.selectionStart,a.selectionEnd]:null,menu=!!pane.querySelector('.row-more[open]');
   pane.dataset.id=sel?inboxKey(sel):'';pane.replaceChildren(...inboxDetail(sel));panes.classList.toggle('picked',!!sel&&inboxPicked);
   for(const r of $('inbox-rows').querySelectorAll('.ib-row')){const on=!!sel&&r.dataset.id===inboxKey(sel);r.classList.toggle('on',on);const p=r.querySelector('.ib-pick');if(p){if(on)p.setAttribute('aria-current','true');else p.removeAttribute('aria-current')}}
@@ -3978,15 +4011,127 @@ function inboxDraw(d){
   const sets=inboxSets(d),box=$('inbox-rows'),a=document.activeElement,row=box.contains(a)&&a.closest('[data-id]'),id=row&&row.dataset.id,name=row&&a.textContent;
   const count=f=>f==='needs'?inboxNeedCount(d):sets[f].length;
   $('inbox-tabs').replaceChildren(...Object.keys(INBOX_NAMES).map(f=>el('a',{href:inboxHref(f),'data-tab':f,'aria-current':f===inboxFilter?'page':null},INBOX_NAMES[f],el('span',{class:'n'},count(f)))));
-  const list=sets[inboxFilter],open=count(inboxFilter),unread=list.filter(inboxUnreadDot).length,more=inboxFilter==='needs'?sets.expired.length:0;
+  const list=sets[inboxFilter]||[],open=count(inboxFilter),unread=list.filter(inboxUnreadDot).length,more=inboxFilter==='needs'?sets.expired.length:0,info=inboxFilter==='needs'?sets.info:[];
   $('inbox-title').textContent=INBOX_NAMES[inboxFilter];$('inbox-count').textContent=open?open+' open'+(inboxFilter!=='expired'&&unread?', '+unread+' unread':''):'';
   const note=$('inbox-note'),anon=inboxFilter==='mine'&&!d.user,exp=inboxFilter==='expired'&&open,text=anon?'You are not signed in, so My work shows all work started by people, not work started automatically.':exp?'Offers nobody took in time. Start a worker on one, or clear it.':'';note.hidden=!text;note.textContent=text;
   const relay=inboxFilter==='needs'?relayInbox(d):null;
-  box.replaceChildren(...(relay?[relay]:[]),...(open?list.map(inboxRow):relay?[]:[el('div',{class:'empty'},ROLE==='viewer'?'Nothing is assigned to you. Your account is read-only; owners may have other items waiting.':INBOX_EMPTY[inboxFilter],el('div',{class:'field-hint'},inboxFilter==='needs'?'New approvals and worker updates appear here. Browse Tasks to see all work.':el('a',{href:'#inbox'},'Show all inbox items')))]),...(more?[el('a',{class:'ib-more',href:'#inbox/expired'},more+' expired, kept under Expired')]:[]));
+  box.replaceChildren(...(relay?[relay]:[]),...inboxTools(d,sets),...(open?list.map(inboxRow):relay?[]:[el('div',{class:'empty'},ROLE==='viewer'?'Nothing is assigned to you. Your account is read-only; owners may have other items waiting.':INBOX_EMPTY[inboxFilter],el('div',{class:'field-hint'},inboxFilter==='needs'?'New approvals and worker updates appear here. Browse Tasks to see all work.':el('a',{href:'#inbox'},'Show all inbox items')))]),...(info.length?[el('h3',{class:'ib-info-head','data-info-head':''},'For your information ('+info.length+')'),...info.map(inboxRow)]:[]),...(more?[el('a',{class:'ib-more',href:'#inbox/expired'},more+' expired, kept under Expired')]:[]),...standingSection(d));
   inboxDetailDraw(d);
   if(id){const n=[...box.querySelectorAll('[data-id]')].find(n=>n.dataset.id===id),target=n&&[...n.querySelectorAll('button,a,summary')].find(c=>c.textContent===name&&!c.disabled);focusBack(target||n&&n.querySelector('button,a,summary'))}}
 dashPage('inbox',{title:'Tasks',sub:'Needs me',rail:'issues',panel:false,enter(r){const f=Object.hasOwn(INBOX_NAMES,r.rest[0]||'')?r.rest[0]:'needs',moved=f!==inboxFilter,item=r.params.get('item')||'';inboxFilter=f;inboxPicked=!!item;const opened=item&&item!==inboxSel;inboxSel=item;if(lastDash){inboxDraw(lastDash);lockState()}
   if(opened&&PHONE.matches){const t=$('inbox-detail').querySelector('h3');if(t)focusBack(t)}if(moved){const m=document.querySelector('main');if(m)m.scrollTop=0;if(PHONE.matches)scrollTo(0,0)}},render(d){inboxBadge(d);inboxDraw(d)}});
+// region:plain-summary: what a person reads about an approval, an Inbox item or a task, as the server
+// builds it from the records (summary: three lines led by the task's name, a worker's own words as a
+// quotation, details collapsed). Every field is text: el() makes text nodes, never markup.
+// plainSummaryEl: the lines (the first left out when the heading already shows it), the quotation, a
+// grouped row's count, and details (files, ids, hashes, the command) one tap away.
+function plainSummaryEl(sum,o){o=o||{};const lines=plainLines(sum),det=(sum&&Array.isArray(sum.details)?sum.details:[]).filter(t=>typeof t==='string'&&t);
+  return el('div',{class:'plain-sum','data-plain':''},
+    ...(o.skipFirst?lines.slice(1):lines).map(l=>el('p',{class:'plain-line'},l)),
+    o.count>1?el('p',{class:'mute','data-count':o.count},o.count+' alike, shown as one row'+(o.age?'; the latest '+o.age+' ago':'')+'.'):null,
+    sum&&sum.quote?el('blockquote',{class:'plain-quote'},sum.quote,sum.quote_by?el('footer',{},'Written by '+sum.quote_by):null):null,
+    det.length?el('details',{class:'tech plain-details','data-details':''},el('summary',{},'Details ('+det.length+')'),el('ul',{},det.map(t=>el('li',{},t)))):null)}
+// end:plain-summary
+// region:inbox-groups: the Inbox as the server groups it (inbox_groups, inbox_counts): one row per task
+// and kind with a count, information-only rows in their own list that is not open work. A server
+// without these fields keeps today's rows. Rows the page already drops (a worker that moved on, an
+// approval this person cannot answer) are dropped the same way: a group shows only when one of its
+// items is on the page.
+function inboxGrouped(d){return !!d&&Array.isArray(d.inbox_groups)&&!!d.inbox_counts&&typeof d.inbox_counts==='object'}
+function inboxGroupRows(d,rows){
+  if(!inboxGrouped(d))return {rows,info:[]};
+  const byId=new Map(),used=new Set(),repl=new Map(),info=[];
+  for(const x of rows){if(x.what==='issue'||x.synthetic)continue;const n=needNorm(x);if(n.id)byId.set('i:'+n.id,x);if(n.approval)byId.set('a:'+n.approval,x)}
+  for(const g of d.inbox_groups){if(!g||typeof g!=='object')continue;
+    const members=[...new Set([...(g.items||[]).map(i=>byId.get('i:'+i)),...(g.approvals||[]).map(a=>byId.get('a:'+a))])].filter(x=>x&&!used.has(x));
+    if(!members.length)continue;
+    const first=members[0],rep=needNorm(first),row={...rep,group:{id:String(g.id||''),approvals:(g.approvals||[]).map(String),items:(g.items||[]).map(String),count:Number(g.count)||members.length,needs_action:g.needs_action!==false},
+      summary:g.summary||rep.summary,count:Number(g.count)||members.length,age:g.age||rep.age,info:g.needs_action===false};
+    if(row.count>1&&g.id)row.ikey=String(g.id);
+    for(const m of members)used.add(m);
+    if(row.info)info.push(row);else repl.set(first,row)}
+  return {rows:rows.filter(x=>!used.has(x)||repl.has(x)).map(x=>repl.get(x)||x),info}}
+// A grouped row of approvals is answered together with inbox_group_answer, naming the row and exactly the
+// approvals it listed when it was shown. The server answers only those still in the row, each as the
+// person's own click, and refuses a row that changed; the page refuses first when the row it holds now
+// lists other approvals than the sheet showed, and reloads.
+function groupNow(id){const d=lastDash||{};return (d.inbox_groups||[]).find(g=>g&&String(g.id)===id)||null}
+function sameIds(a,b){a=[...(a||[])].map(String).sort();b=[...(b||[])].map(String).sort();return a.length===b.length&&a.every((v,i)=>v===b[i])}
+function groupAnswerActs(x,extra){const n=x.group.approvals.length,out=[];
+  if(x.can_answer===false)out.push(el('span',{class:'mute'},'Waiting for '+(x.required_role?'a '+x.required_role:'an owner')+' to answer; your role cannot'));
+  else out.push(el('button',{type:'button',class:'primary','data-write':true,'data-group-answer':'approve',onclick:()=>groupAnswer(x,'approve')},'Approve all '+n),
+    el('button',{type:'button',class:'no','data-write':true,'data-group-answer':'reject',onclick:()=>groupAnswer(x,'reject')},'Reject all '+n));
+  if(x.handoff)out.push(el('a',{href:itemHash(null,x.handoff),onclick:()=>inboxRead(x)},'Open work item'));
+  return out}
+function approvalWords(id){const a=((lastDash||{}).waiting||[]).find(y=>y.what==='approval'&&y.ref===id);return a?(plainLines(a.summary)[0]||a.title||id):id}
+function groupAnswer(x,decision){const g=x.group,listed=g.approvals.slice(),n=listed.length,reject=decision==='reject',key=x.ikey||g.id;
+  const lead=el('div',{class:'plain-sum'},el('p',{},'Answered, each as your own answer:'),el('ol',{class:'batch-list','data-listed':listed.join(' ')},listed.map(id=>el('li',{'data-approval':id},approvalWords(id),el('small',{},id)))));
+  return actionSheet({title:(reject?'Reject':'Approve')+' these '+n+' requests?',description:'Only the '+n+' listed here are answered. A request that arrives after you opened this is not answered by it.',lead,
+    action:(reject?'Reject ':'Approve ')+n,danger:reject,pending:reject?'Rejecting…':'Approving…',fields:[{name:'note',label:reject?'Reason':'Note',required:reject,multiline:true}],
+    sent:j=>{const sk=(j&&j.skipped)||[];toast((j&&j.summary)||((j&&j.answered||[]).length+' answered')+(sk.length?'. Not answered: '+sk.map(s=>s.approval+' ('+s.why+')').join('; '):''),!sk.length)}},
+    key,v=>{const now=groupNow(g.id);if(!now||!sameIds(now.approvals,listed))throw new Error('This row changed since you opened it, so nothing was answered. It is reloaded: open it again and answer what it shows now.');
+      return {action:'inbox_group_answer',id:g.id,approvals:listed,decision,...(v.note?{note:v.note}:{})}},null)}
+// Approve and trust the rest of this epic: on an approval whose task belongs to an issue or a plan (the
+// server's standing_scope, sent only by a server that has the action), a person signed in with their own
+// name approves it and adds a standing approval with the budget and expiry they type. Never for a viewer,
+// the shared token, the personal app, or a request the person cannot answer.
+const STANDING_ADDED=[];
+function standingScopeWords(scope){return scope.includes('#')?'issue '+scope+' and its sub-issues':'the plan '+scope.replace(/^plan /,'')}
+const BUDGET_RE=/^\$\d+(?:\.\d{1,2})?(?:,\s*\d+(?:\.\d+)?h)?$/,EXPIRY_RE=/^(\d+(?:\.\d+)?)([dhm])$/;
+function expiryOK(v){const m=EXPIRY_RE.exec(v);if(!m)return false;const n=Number(m[1])*({d:1440,h:60,m:1})[m[2]];return n>0&&n<=90*1440}
+function trustSheet(x){const scope=x.standing_scope,where=standingScopeWords(scope);
+  return actionSheet({title:'Approve and trust the rest of this epic?',description:'This approves this request now. Then later approvals inside '+where+' are answered as yours, within the budget and until it ends. It never answers a merge, a worker rule ask or a public repository’s pull request. You can revoke it.',
+    action:'Approve and trust',pending:'Approving…',
+    fields:[{name:'budget',label:'Budget',required:true,maxlength:40,hint:'What everything in it may spend: dollars, such as $50, or dollars and hours, such as $50,10h.'},
+      {name:'expires',label:'Ends after',required:true,value:'14d',maxlength:10,hint:'Such as 14d or 72h; at most 90d.'},
+      {name:'note',label:'Note',multiline:true}],
+    validate:v=>!BUDGET_RE.test(v.budget)?['budget','Write dollars, such as $50, or dollars and hours, such as $50,10h.']:!expiryOK(v.expires)?['expires','Write a time such as 14d or 72h, at most 90d.']:null,
+    sent:j=>{const st=j&&j.standing;if(st&&st.id){const i=STANDING_ADDED.findIndex(s=>s.id===st.id);if(i>=0)STANDING_ADDED.splice(i,1);STANDING_ADDED.unshift(st)}toast('Approved. Later approvals in '+where+' are answered as yours'+(st&&st.expires?' until '+chatWhen(st.expires):'')+'.',true)}},
+    (x.approval||x.id)+':trust',v=>({action:'approval_standing_add',id:x.approval,budget:v.budget,expires:v.expires,...(v.note?{note:v.note}:{})}),null)}
+// The standing approvals in force: the server's list (standing_approvals) where it sends one, with Revoke
+// for their person or an owner; else the ones added from this page, revoked at the terminal.
+function standingList(d){const server=Array.isArray(d.standing_approvals),now=Date.now();
+  return {server,rows:(server?d.standing_approvals:STANDING_ADDED).filter(s=>s&&s.id&&(s.state?s.state==='active':!(s.expires&&Date.parse(s.expires)<=now)))}}
+function standingSection(d){if(!['needs','approvals'].includes(inboxFilter))return [];const {server,rows}=standingList(d);if(!rows.length)return [];
+  return [el('section',{class:'ib-standing','data-standing':''},el('h3',{},'Trusted epics and plans ('+rows.length+')'),
+    el('p',{class:'field-hint'},'Approvals inside these are answered as their person’s, within the budget, until they end.'),
+    el('ul',{},rows.map(s=>{const cmd=CLI+' approval standing revoke '+s.id,may=server&&CAN()&&!!USER&&pageMay('approval_standing_revoke')&&(s.person===USER||ROLE==='owner');
+      return el('li',{'data-standing-id':s.id},el('b',{},String(s.scope||'')),s.budget?el('span',{},'budget '+s.budget):null,s.expires?el('span',{},'until '+chatWhen(s.expires)):null,
+        typeof s.answered==='number'?el('span',{},s.answered+' answered'):null,s.person&&s.person!==USER?el('span',{},'of '+s.person):null,
+        may?el('button',{type:'button','data-write':true,'data-standing-revoke':s.id,onclick:()=>standingRevoke(s)},'Revoke'):
+          el('span',{class:'mute'},'Revoke at your terminal: ',el('code',{},cmd),' ',el('button',{type:'button',class:'linkish','data-standing-copy':s.id,onclick:()=>chatCopy(cmd)},'Copy')))}))) ]}
+function standingRevoke(s){return actionSheet({title:'Revoke this standing approval?',description:'Approvals inside '+String(s.scope||'')+' wait for a person again from now on. What it already answered stays answered.',action:'Revoke',danger:true,pending:'Revoking…',
+  sent:()=>{const i=STANDING_ADDED.findIndex(y=>y.id===s.id);if(i>=0)STANDING_ADDED.splice(i,1)}},s.id+':revoke',{action:'approval_standing_revoke',id:s.id},'Revoked')}
+// Old pending approvals answered together: the person picks a kind and a repository, the server makes the
+// list (approval_batch_list) and the page shows it; confirming answers that list by its id
+// (approval_batch_answer), never ids of the page's own. An approval asked after the list was made is not in
+// it, and a list already spent or past its time is refused by the server, which the sheet shows.
+const BATCH_KINDS=[['check_inputs','Changes to the files a check runs'],['setup_inputs','Changes to the files a setup runs'],['budget_raise','Budget raises'],['draft_pr','Draft pull requests (private repositories)'],['question','Workers’ requests']];
+let BATCH_OFF=false;
+function batchMay(){return !BATCH_OFF&&!!USER&&CAN()&&pageMay('approval_batch_list')}
+function inboxTools(d,sets){if(!['needs','approvals'].includes(inboxFilter)||!batchMay())return [];
+  const n=sets.approvals.reduce((a,x)=>a+(x.group?x.group.approvals.length:x.what==='approval'||x.approvalOnly?1:0),0);if(n<2)return [];
+  return [el('div',{class:'ib-tools','data-batch-tools':''},el('span',{class:'field-hint'},n+' approvals wait. Old ones of one kind can be answered together.'),
+    el('button',{type:'button','data-write':true,'data-batch':'start',onclick:()=>batchStart(d,sets)},'Answer old approvals together'))]}
+function batchRepos(sets){const open=new Map(((lastDash||{}).handoff_list||[]).map(h=>[h.id,h]));
+  return [...new Set(sets.approvals.map(x=>{const h=open.get(x.handoff);return h?projectOf(h):''}).filter(Boolean))].sort()}
+async function batchStart(d,sets){let list=null;const repos=batchRepos(sets);
+  const done=await sheet({title:'Answer old approvals together',description:'Choose a kind and a repository. You see the list before anything is answered.',action:'Show the list',pending:'Reading…',
+    fields:[{name:'kind',label:'Kind',required:true,value:'check_inputs',options:BATCH_KINDS.map(([value,label])=>({value,label}))},
+      repos.length?{name:'repo',label:'Repository',required:true,value:repos[0],options:repos}:{name:'repo',label:'Repository',required:true,maxlength:200,hint:'OWNER/REPO'}],
+    onSubmit:async v=>{try{list=await act({action:'approval_batch_list',kind:v.kind,repo:v.repo})}catch(e){if(/unknown action/i.test(errorText(e))){BATCH_OFF=true;return 'This server does not answer approvals together yet. Answer them one at a time.'}throw e}
+      if(!list||!list.list||!(list.approvals||[]).length)return 'No pending approvals of this kind wait in '+v.repo+'.';return true}});
+  if(!done){if(BATCH_OFF&&lastDash)render(lastDash);return}
+  return batchConfirm(list)}
+function batchConfirm(list){const n=list.approvals.length,open=new Map(((lastDash||{}).handoff_list||[]).map(h=>[h.id,h]));
+  const lead=el('div',{class:'plain-sum'},el('ol',{class:'batch-list','data-batch-list':list.list},list.approvals.map(a=>{const h=open.get(a.handoff);
+    return el('li',{'data-approval':a.id},h?el('b',{},cardTitle(taskName(h))):null,h?el('br'):null,String(a.text||''),el('small',{},[a.id,a.created?'asked '+chatWhen(a.created):''].filter(Boolean).join(' · ')))})));
+  return actionSheet({title:'Answer these '+n+' approvals?',description:'Only these '+n+' are answered, each as your own answer, through the same checks as one at a time. An approval asked after this list was made is not in it.'+(list.expires?' The list can be used until '+chatWhen(list.expires)+'.':''),lead,
+    action:'Send the answer',pending:'Answering…',
+    fields:[{name:'decision',label:'Answer',required:true,segment:true,value:'approve',options:[{value:'approve',label:'Approve all '+n},{value:'reject',label:'Reject all '+n}]},{name:'note',label:'Note',multiline:true}],
+    sent:j=>{const a=(j.answered||[]).length,r=(j.refused||[]).length,s=(j.skipped||[]).length;toast(a+' answered'+(r?', '+r+' refused':'')+(s?', '+s+' no longer waiting':'')+(j.note?'. '+j.note:''),!r)}},
+    'batch:'+list.list,v=>({action:'approval_batch_answer',list:list.list,decision:v.decision,...(v.note?{note:v.note}:{})}),null)}
+// end:inbox-groups
 // end:inbox
 // region:newtask: the new task sheet's two kinds (Implement, Review a PR), its
 // acceptance criteria, check and issue (#453). It sends what agentd new takes;
@@ -4166,10 +4311,10 @@ function retryHandoff(h){const d=lastDash||{},r=h.retry||{},last=(h.attempts||[]
   const fields=workerFields(d).map(f=>f.name==='tool'?{...f,value:r.tool||f.value}:{...f,value:cwd});
   const details=el('div',{class:'chat-task-details'},el('dl',{},...[['Goal',h.goal],['Acceptance criteria',Array.isArray(h.accept)?h.accept.join('\n'):h.accept],['Worker budget',r.budget],['Last failure',why]].filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{},k),el('dd',{},v)])));
   return actionSheet({refused:(e,v)=>{if(issueRefused(e))e.box=issueRefusalBox(e.body,h.id,v.cwd,()=>{if(activeSheet)activeSheet.cancel()},{action:'retry',tool:v.tool})},title:'Start a new worker?',description:'A new worker starts on this work item with its goal, acceptance criteria and budget. Fix the cause of the failure first, or it fails the same way.',action:'Confirm and start',pending:'Starting…',content:details,fields,setup:ui=>{depsNote(ui,h.check||'')},validate:v=>!v.cwd?['cwd','Choose a known checkout.']:null},h.id,v=>({action:'retry',id:h.id,tool:v.tool,cwd:v.cwd}),'Worker requested')}
-function stopHandoff(h){return actionSheet({title:'Stop this worker?',description:(toolName(h.worker_tool||h.worker)||'The worker')+' will stop working on “'+(h.title||h.goal||h.id)+'”. The task stays open.',action:'Stop worker',danger:true,pending:'Stopping…'},h.id,{action:'stop',id:h.id},'Worker stopped')}
+function stopHandoff(h){return actionSheet({title:'Stop this worker?',description:(toolName(h.worker_tool||h.worker)||'The worker')+' will stop working on “'+taskName(h)+'”. The task stays open.',action:'Stop worker',danger:true,pending:'Stopping…'},h.id,{action:'stop',id:h.id},'Worker stopped')}
 // changeCheck lets an owner replace or waive a work item's check, which a
 // worker cannot finish without passing; the history records who did.
-function changeCheck(h){return actionSheet({title:'Change the check?',description:'The worker must pass this command to finish “'+(h.title||h.goal||h.id)+'”. Enter none to waive the check. The change is recorded in the history and the worker is told.',action:'Save check',pending:'Saving…',fields:[{name:'check',label:'Check',required:true,value:h.check||'',maxlength:500,hint:'none waives it'}]},h.id+':check',v=>({action:'set_check',id:h.id,check:v.check}),'Check changed')}
+function changeCheck(h){return actionSheet({title:'Change the check?',description:'The worker must pass this command to finish “'+taskName(h)+'”. Enter none to waive the check. The change is recorded in the history and the worker is told.',action:'Save check',pending:'Saving…',fields:[{name:'check',label:'Check',required:true,value:h.check||'',maxlength:500,hint:'none waives it'}]},h.id+':check',v=>({action:'set_check',id:h.id,check:v.check}),'Check changed')}
 function handoffActions(d,h){
   // A member host's mirrored handoff (#848) is read only here: act on it on that host.
   if(h&&h.read_only)return [];
@@ -4215,7 +4360,7 @@ function issueItems(d,unfiltered){
     const merge=needs.length>0&&needs[0].what!=='issue',rws=needs.length?needRows(needs,merge?{visible:wacts,more:acts.slice(wacts.length)}:null):[];
     if(acts.length&&!merge)meta.push(moreMenu(acts));
     items.push({kind:'handoff',project:projectOf(h),status,attention:!!entry,mark,sid:who,src:h,mine:mineOf(h,user,my)||needs.some(x=>x.mine),worker:!!(h.worker||h.dispatched),issues:h.issues,
-      node:card({status,mark,live:live&&live.key==='working',liveTitle:live&&live.text,title:cardTitle(h.title||h.goal),full:h.title||h.goal,link:itemHash(h.issue,h.id),ref:h.id,meta,age:h.updated_ago,rows:rws,sub:!!(h.parent&&h.depth)})})}
+      node:card({status,mark,live:live&&live.key==='working',liveTitle:live&&live.text,title:cardTitle(taskName(h)),full:taskName(h),link:itemHash(h.issue,h.id),ref:h.id,meta,age:h.updated_ago,rows:rws,sub:!!(h.parent&&h.depth),progress:h.progress,taskStatus:h.status,statusReason:h.status_reason})})}
   for(const x of (d.done||[]).filter(x=>x.what==='handoff'&&wf(x))){
     const status=statusOf(x,[],openPR),who=x.by||x.from,why=status==='failed'?failedWhy(x):'';
     items.push({kind:'done',project:projectOf(x),status,mark:x.mark,sid:who,src:x,mine:mineOf(x,user,my),worker:!!x.worker,issues:x.issues,
@@ -4599,7 +4744,7 @@ function depsNote(ui,check){const d=lastDash||{},n=el('p',{class:'field-error',r
   const sync=()=>{const t=depsWarnText(d,ui.inputs.cwd.value,ui.inputs.tool.value,check);n.textContent=t;n.hidden=!t};
   for(const k of ['cwd','tool'])if(ui.inputs[k]){ui.inputs[k].addEventListener('input',sync);ui.inputs[k].addEventListener('change',sync)}sync();return sync}
 function workerFields(d){return [{name:'tool',label:'Worker',required:true,segment:true,value:'claude',options:[{value:'claude',label:'Claude'},{value:'codex',label:'Codex'},{value:'opencode',label:'opencode'}]},{name:'cwd',label:'Checkout',required:true,value:(d.checkouts||[])[0]||'',options:d.checkouts||[],hint:'The worker uses this checkout and branch.'}]}
-function dispatchHandoff(h){const d=lastDash||{};return sheet({title:'Start a worker for this task?',description:h.title||h.goal||h.id,action:'Dispatch',pending:'Starting…',fields:workerFields(d),setup:ui=>{depsNote(ui,h.check||'')},
+function dispatchHandoff(h){const d=lastDash||{};return sheet({title:'Start a worker for this task?',description:taskName(h),action:'Dispatch',pending:'Starting…',fields:workerFields(d),setup:ui=>{depsNote(ui,h.check||'')},
   onSubmit:async v=>{const ref=h.id;if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Starting…';if(lastDash)render(lastDash);
     try{await act({action:'dispatch',id:h.id,tool:v.tool,cwd:v.cwd});toast('Worker requested',true)}
     catch(e){if(issueRefused(e))e.box=issueRefusalBox(e.body,h.id,v.cwd,()=>{if(activeSheet)activeSheet.cancel()});throw e}
@@ -4769,11 +4914,11 @@ function raiseTask(h){const r=h.raise;if(!r||r.may===false||h.read_only||h.origi
 // abandoned. Restore takes the mark off, so it reads and counts as it did before.
 function restorable(h){const r=h&&h.stale_retired&&h.stale_retired.restore;return !!r&&r.may!==false&&!h.read_only&&h.origin!=='host'}
 function restoreTask(h){if(!restorable(h))return;const r=h.stale_retired.restore;
-  return sheet({title:'Restore this task?',description:'“'+(h.title||h.goal||h.id)+'” was retired as stale'+(h.stale_retired.since?' on '+String(h.stale_retired.since).slice(0,10):'')+': finished, not delivered and unchanged since. Restoring it brings it back as it was, counted as open again; its history is kept either way.',action:'Restore',pending:'Restoring…',content:taskCliNote(r.command),
+  return sheet({title:'Restore this task?',description:'“'+taskName(h)+'” was retired as stale'+(h.stale_retired.since?' on '+String(h.stale_retired.since).slice(0,10):'')+': finished, not delivered and unchanged since. Restoring it brings it back as it was, counted as open again; its history is kept either way.',action:'Restore',pending:'Restoring…',content:taskCliNote(r.command),
     onSubmit:async()=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Restoring…';try{await act({action:'restore_stale',id:h.id});toast('Task restored',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
 function takeoverTask(h){return sheet({title:'Take this task over?',description:'Its worker has stopped. You take the task’s claim: the worker’s branch, commits and results stay, and you finish the work yourself, in its directory, with its check.',action:'Take over',pending:'Taking over…',content:taskCliNote(h.takeover.cli),
   onSubmit:async()=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Taking over…';try{const j=await act({action:'takeover',id:h.id});toast(j.next?'Taken over. Next: '+j.next:'Taken over',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
-function cancelTask(h){if(!h.cancel||!h.cancel.may||h.read_only||h.origin==='host')return;return sheet({title:'Cancel this task?',description:'“'+(h.title||h.goal||h.id)+'” is closed as cancelled, with your reason in its history. A running worker is stopped. This cannot be undone.',action:'Cancel task',cancel:'Keep task',danger:true,pending:'Cancelling…',
+function cancelTask(h){if(!h.cancel||!h.cancel.may||h.read_only||h.origin==='host')return;return sheet({title:'Cancel this task?',description:'“'+taskName(h)+'” is closed as cancelled, with your reason in its history. A running worker is stopped. This cannot be undone.',action:'Cancel task',cancel:'Keep task',danger:true,pending:'Cancelling…',
   fields:[{name:'reason',label:'Reason',value:h.stale_cancel_reason,required:true,multiline:true,maxlength:500,hint:'Why it is retired: shown on the task and in handoff show.'},
     {name:'cause',label:'Cause (optional)',value:'',options:[{value:'',label:'Not chosen: '+PRODUCT+' fills it where the record says it'},...CAUSES.map(([k,name])=>({value:k,label:name}))],hint:'Why the work was not delivered, from a fixed list, so Insights can count it. Recorded as yours.'}],content:taskCliNote(h.cancel.cli),
   onSubmit:async v=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Cancelling…';try{const body={action:'cancel',id:h.id,reason:v.reason};if(v.cause)body.cause=v.cause;await act(body);toast('Task cancelled',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
@@ -5245,7 +5390,7 @@ function ovNeedRows(){const seen=new Set(),out=[],byId=new Map(((lastDash&&lastD
   for(const r of run)if(r.stale)seen.add(r.id);
   const quiet=new Set((((LOAD.data||{}).tasks||{}).hosts||[]).filter(x=>x&&x.stale).map(x=>x.node)),staleHost=h=>h.stale||h.mirror&&h.mirror.stale||h.origin==='host'&&(quiet.has(h.host)||h.mirror&&quiet.has(h.mirror.node));
   for(const r of run)if(!r.stale&&(r.parked||r.worker_state==='blocked'||r.worker_state==='waiting_answer'))add(r.id,r.goal,ovState(r),r.person);
-  for(const h of (lastDash&&lastDash.handoff_list)||[])if(!staleHost(h)&&(h.parked||h.state!=='offered'&&(h.worker_state==='blocked'||h.worker_state==='waiting_answer')))add(h.id,h.title||h.goal,h.parked?'parked':h.worker_state==='blocked'?'waiting on a prompt'+(h.worker_wait?': '+h.worker_wait:''):'waiting on an answer',h.from_user);
+  for(const h of (lastDash&&lastDash.handoff_list)||[])if(!staleHost(h)&&(h.parked||h.state!=='offered'&&(h.worker_state==='blocked'||h.worker_state==='waiting_answer')))add(h.id,taskName(h),h.parked?'parked':h.worker_state==='blocked'?'waiting on a prompt'+(h.worker_wait?': '+h.worker_wait:''):'waiting on an answer',h.from_user);
   return out}
 function ovNeeds(load){if(lastDash&&lastDash.attention_version)return ovAttention(lastDash);
   const t=(load&&load.tasks)||{},wait=ovNum(t.waiting_person),appr=ovNum(t.approvals_pending),rows=ovNeedRows(),mine=lastDash?inboxNeedCount(lastDash):0;
