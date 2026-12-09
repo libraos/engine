@@ -38,7 +38,7 @@ const w=dom.window,doc=w.document,tick=()=>new Promise(r=>setTimeout(r,25)),sett
 const go=async h=>{w.location.hash=h;await settle()};
 const shown=()=>[...doc.querySelectorAll('#page-settings .set-group')].filter(n=>!n.hidden).map(n=>n.id);
 const text=id=>doc.getElementById(id).textContent;
-const want=[['Server',[['agents','Agents'],['models','Models and prices'],['workers','Workers'],['repositories','Repositories'],['roles','Roles'],['sessions','Sessions on this host'],['triggers','Triggers'],['connections','Connections'],['terminal','Terminal'],['diagnostics','Diagnostics']]],['Access',[['users','Users'],['permissions','Permissions'],['history','Change history'],['audit','Audit log']]],['Personal',[['personal','Personal'],['app','Install as an app']]]];
+const want=[['Server',[['agents','Agents'],['models','Models and prices'],['workers','Workers'],['repositories','Repositories'],['roles','Roles'],['sessions','Sessions on this host'],['triggers','Triggers'],['connections','Connections'],['terminal','Terminal'],['diagnostics','Diagnostics']]],['Access',[['users','Users'],['permissions','Permissions'],['history','Change history'],['audit','Audit log']]],['Personal',[['personal','Personal'],['workspaces','Workspaces'],['app','Install as an app']]]];
 // Sections drawn elsewhere: Team's code draws these three at #settings/ID; these link out.
 const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',audit:'#audit',users:'#team/users',permissions:'#team/permissions'};
 (async()=>{

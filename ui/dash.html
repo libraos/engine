@@ -1722,6 +1722,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
     <h3>Keyboard shortcuts</h3><p><button type="button" id="set-keys">Show keyboard shortcuts</button></p>
     <h3>Sign-in</h3><div id="set-access"></div><h3>Notifications</h3><div id="set-personal-body"></div>
   </section>
+  <section class="runs set-group" id="set-workspaces" aria-labelledby="set-title" hidden><div id="set-workspaces-body"></div></section>
   <section class="runs set-group" id="set-app" aria-labelledby="set-title" hidden><div id="set-app-body"></div></section>
   <section class="runs set-group" id="set-history" aria-labelledby="set-title" hidden><div id="set-history-body"></div></section>
 </div>
@@ -2255,6 +2256,7 @@ const SET_SECTIONS=[
   {id:'history',group:'Access',title:'Change history',sub:'who changed what',ownerOnly:'Change history',desc:'Every change made from Settings or '+CLI+' config set.'},
   {id:'audit',group:'Access',title:'Audit log',sub:'every recorded action',href:'#audit',owner:true},
   {id:'personal',group:'Personal',own:true,title:'Personal',sub:'notifications, theme, shortcuts',desc:'Your theme, sign-in and notifications. These are yours and change nothing for others.'},
+  {id:'workspaces',group:'Personal',own:true,title:'Workspaces',sub:'agent access',desc:'Your opened cloud workspaces, and whether your own agent sessions may drive each one.'},
   {id:'app',group:'Personal',own:true,title:'Install as an app',sub:'desktop and phone',desc:'Open the server in its own window, from the dock or the home screen.'}],
   SET_IDS=SET_SECTIONS.filter(x=>!x.href).map(x=>x.id),SET_TEAM=Object.fromEntries(SET_SECTIONS.filter(x=>x.team).map(x=>[x.id,x.team]));
 // settingsOwner: an owner, or the shared token on a host that is not a team server (as an
@@ -2284,17 +2286,33 @@ function settingsHead(box,sec,page){const old=box.querySelector('[data-set-refre
   box.replaceChildren(el('a',{class:'page-back',href:'#overview'},'← Overview'),el('div',{class:'set-toolbar'},el('div',{},el('h2',{id:page?'set-title':null},sec.title),el('p',{class:'mute set-desc',id:page?'set-desc':null},sec.desc||'')),
     el('button',{type:'button','data-set-refresh':'',id:page?'set-refresh':null,onclick:page?settingsRefresh:settingsTeamRefresh},'Refresh')),note?el('p',{class:'mute set-note','data-set-note':''},note):null);
   if(had)box.querySelector('[data-set-refresh]').focus()}
-function settingsRefresh(){SETTINGS.agents=null;settingsLoad()}
+function settingsRefresh(){SETTINGS.agents=null;settingsLoad();if(SETTINGS.section==='workspaces')workspacesLoad()}
+// region:workspaces: Settings › Workspaces, from /api/workspaces: each opened workspace's person, who
+// opened it and its agent access. The server decides who gets the switch (can_switch: the workspace's
+// own person, an owner here, and no agent session behind the request); the action is checked again
+// when sent. Turning it on first shows the server's description of what an agent may then do,
+// including that exec reads the model key and GitHub token files inside.
+const WSP={request:0};
+async function workspacesLoad(){const seq=++WSP.request,box=$('set-workspaces-body');if(!box.childNodes.length)box.replaceChildren(el('p',{class:'mute'},'Loading workspaces…'));
+  try{const r=await fetch('/api/workspaces',{cache:'no-store',headers:auth()});let d={};try{d=await r.json()}catch(e){}if(seq!==WSP.request)return;
+    if(!r.ok){box.replaceChildren(el('div',{class:'state'},r.status===401?'Sign in as yourself to see your workspaces: the shared token names nobody.':'Could not read workspaces (HTTP '+r.status+').'));return}
+    workspacesRender(d)}catch(e){if(seq===WSP.request)box.replaceChildren(el('div',{class:'state'},errorText(e)))}}
+function workspacesRender(d){const list=d.workspaces||[];
+  $('set-workspaces-body').replaceChildren(el('p',{class:'mute'},'Only a workspace’s own person turns its agent access on or off, here or with ',el('code',{},CLI+' workspace set NAME agent-access on'),'. Each change is in the audit log.'),
+    settingsTable(['Name','Person','Opened by','Agent access',''],list.map(w=>[w.name,w.person,w.opened_by==='agent'?'An agent session':'Person',w.agent_access?'On':'Off',
+      w.can_switch?el('button',{type:'button','data-ws-switch':w.name,onclick:()=>workspaceSwitch(w,d.description)},w.agent_access?'Turn off':'Turn on'):null])))}
+function workspaceSwitch(w,what){const on=!w.agent_access;return actionSheet({title:(on?'Turn on':'Turn off')+' agent access for '+w.name,description:on?what:'Your agent sessions can no longer drive '+w.name+'. The change is in the audit log.',action:on?'Turn on':'Turn off',danger:on,pending:'Saving…',sent:()=>workspacesLoad()},
+  'workspace-agent:'+w.name,{action:'workspace_agent_access',workspace:w.name,agent_access:on},on?'Agent access on':'Agent access off')}
 function settingsTeamRefresh(){settingsLoad();teamLoadLists();if(SETTINGS.section==='repositories'&&typeof reposLoad==='function')reposLoad()}
 function settingsAccess(){ownerOnlyShow();$('set-access').replaceChildren(el('dl',{},el('dt',{},'Signed in as'),el('dd',{},TOKEN?'Shared token':USER||'Guest'),el('dt',{},'Access'),el('dd',{},ROLE==='owner'?'Owner':ROLE||'Read-only'),el('dt',{},'Change access'),el('dd',{},'Ask an owner to change your role or send a sign-in link.')));
-  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
+  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history','workspaces'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
 async function settingsAPI(body,query=''){const identity=settingsIdentity(),r=await fetch('/api/settings'+query,{method:body?'POST':'GET',cache:'no-store',headers:{...auth(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let d={};try{d=await r.json()}catch(e){}if(body&&identity!==settingsIdentity())throw new Error('Sign-in changed while saving. Refresh to check the result.');if(!r.ok){const err=new Error(d.error||'Could not read Settings (HTTP '+r.status+').');err.status=r.status;throw err}return d}
 async function settingsLoad(){const seq=++SETTINGS.request,identity=settingsIdentity();SETTINGS.loading=true;$('set-error').hidden=true;$('set-status').textContent='Loading settings…';try{const d=await settingsAPI();if(seq!==SETTINGS.request||identity!==settingsIdentity())return;SETTINGS.data=d;SETTINGS.identity=identity;settingsRender();$('set-status').textContent=''}catch(e){if(seq===SETTINGS.request){SETTINGS.err=errorText(e);$('set-error').textContent=SETTINGS.err;$('set-error').hidden=false;$('set-status').textContent=SETTINGS.data?'Showing the previous settings. Refresh to try again.':'Sign in to view settings.'}}finally{if(seq===SETTINGS.request){SETTINGS.loading=false;SETTINGS.at=Date.now();if(teamUsersShown())teamDraw()}}}
 // settingsShow shows one section, marks it in the panel, and names it in the top bar.
 function settingsShow(id){const sec=SET_SECTIONS.find(x=>x.id===id&&!x.href)||SET_SECTIONS[0];id=sec.id;SETTINGS.section=id;for(const g of SET_IDS){const n=$('set-'+g);if(n)n.hidden=g!==id}
   for(const a of $('settings-sections').querySelectorAll('a[data-section]')){if(a.dataset.section===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   settingsHead($('set-head'),sec,true);const th=$('set-team-head'),onTeam=ROUTE.item==='settings'&&!!sec.team;th.hidden=!onTeam;if(onTeam)settingsHead(th,sec,false);else th.replaceChildren();if(ROUTE.item==='settings'){$('page-title').replaceChildren('Settings',el('span',{},' / '+sec.title));if(!APP.on&&!AP.on)document.title=sec.title+' · '+SERVER_NAME}
-  if(ROUTE.item!=='settings')return;if(id==='diagnostics'&&SETTINGS.data)settingsDiagnostics();if(id==='agents'&&SETTINGS.data)settingsAgentsLoad()}
+  if(ROUTE.item!=='settings')return;if(id==='diagnostics'&&SETTINGS.data)settingsDiagnostics();if(id==='agents'&&SETTINGS.data)settingsAgentsLoad();if(id==='workspaces')workspacesLoad()}
 // settingsSections: the panel's three groups; a section that lives elsewhere is a link there, and an owner's (Triggers) is left out for anyone else.
 function settingsSections(){const own=settingsOwner(),shown=SET_SECTIONS.filter(x=>!x.owner||own),groups=[...new Set(shown.map(x=>x.group))],key=shown.map(x=>x.id).join()+'|'+own;if($('settings-sections').dataset.key===key)return;$('settings-sections').dataset.key=key;
   $('settings-sections').replaceChildren(...groups.map(g=>el('div',{class:'pgroup',role:'group','aria-label':g},el('div',{class:'pgroup-name'},g),...shown.filter(x=>x.group===g).map(x=>el('a',{class:'pitem set-item',href:x.href||'#settings/'+x.id,'data-section':x.id,'data-section-link':x.href?'':null},el('span',{class:'set-item-t'},el('span',{},x.title),el('small',{class:'set-item-sub',title:x.sub},x.sub)),x.ownerOnly&&!own?el('span',{class:'set-item-tag'},'Owners'):null)))));if(ROUTE.item==='settings')settingsShow(SETTINGS.section)}
