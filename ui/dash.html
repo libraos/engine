@@ -3915,7 +3915,9 @@ function inboxSets(d){
     grouped=inboxGroupRows(d,rows),
     needs=grouped.rows.filter(x=>x.kind!=='stale'&&x.can_answer!==false),open=new Map((d.handoff_list||[]).map(h=>[h.id,h])),
     // An approval reaches whoever can answer it. On someone else's work it is not Mine; with nobody named on it, the server's mine stands.
-    others=x=>{if(!d.user||x.what!=='approval')return false;const h=open.get(x.handoff),s=[...(d.sessions||[]),...(d.left||[])].find(y=>y.id===x.from),who=(h?[h.from_user,h.to_user,h.claimer_user]:[(s||{}).user]).filter(Boolean);return who.length>0&&!who.includes(d.user)};
+    // A grouped row is an approval in its normalized form (approvalOnly), and is someone else's only when every approval it stands for is.
+    other=x=>{if(!d.user||x.what!=='approval'&&!x.approvalOnly)return false;const h=open.get(x.handoff),s=[...(d.sessions||[]),...(d.left||[])].find(y=>y.id===x.from),who=(h?[h.from_user,h.to_user,h.claimer_user]:[(s||{}).user]).filter(Boolean);return who.length>0&&!who.includes(d.user)},
+    others=x=>x.members?x.members.every(other):other(x);
   return {needs,approvals:needs.filter(x=>tier(x)===2),blocked:needs.filter(x=>x.kind==='blocked'),failed:needs.filter(x=>x.kind==='failed'),mine:needs.filter(x=>x.mine!==false&&!others(x)),expired:grouped.rows.filter(x=>x.kind==='stale'),info:grouped.info}}
 // inboxUnreadDot: an inbox row not yet read, which is what draws the blue dot.
 // Approvals and issues have no read state and no dot, so they are never unread.
@@ -4063,7 +4065,7 @@ function inboxGroupRows(d,rows){
   for(const g of d.inbox_groups){if(!g||typeof g!=='object')continue;
     const members=[...new Set([...(g.items||[]).map(i=>byId.get('i:'+i)),...(g.approvals||[]).map(a=>byId.get('a:'+a))])].filter(x=>x&&!used.has(x));
     if(!members.length)continue;
-    const first=members[0],rep=needNorm(first),row={...rep,group:{id:String(g.id||''),approvals:(g.approvals||[]).map(String),items:(g.items||[]).map(String),count:Number(g.count)||members.length,needs_action:g.needs_action!==false},
+    const first=members[0],rep=needNorm(first),row={...rep,members,group:{id:String(g.id||''),approvals:(g.approvals||[]).map(String),items:(g.items||[]).map(String),count:Number(g.count)||members.length,needs_action:g.needs_action!==false},
       summary:g.summary||rep.summary,count:Number(g.count)||members.length,age:g.age||rep.age,info:g.needs_action===false};
     if(row.count>1&&g.id)row.ikey=String(g.id);
     for(const m of members)used.add(m);

@@ -193,6 +193,21 @@ const noMarkup=(root,what)=>assert(!root.querySelector('img,b img,script'),what+
  // A plain summary on a ready-for-review item is not read as its change figures.
  assert.equal(w.eval("openPRSummaryText({lines:['a','b','c'],details:[]})"),'');assert.equal(w.eval("openPRSummaryText({files:2,added:3,deleted:1})"),'2 files changed, +3 −1');
 
+ // 8. Grouped or not, an approval seen only by role, raised in another person's session on no task, needs an answer
+ //    but is not My work; a group is someone else's only when every approval in it is.
+ const mineOf=x=>{const v=JSON.parse(w.eval('JSON.stringify(inboxSets('+JSON.stringify(x)+'))'));return {approvals:v.approvals.map(r=>r.approval||r.ref).sort(),mine:v.mine.filter(r=>r.what==='approval'||r.approvalOnly).map(r=>r.approval||r.ref).sort()}};
+ const roleOnly=(id,from)=>({what:'approval',ref:id,title:'merge it? '+id,from,can_answer:true,age:'1d',summary:sum('','A merge waits for an answer.','Your role may answer it.','Approve: it merges. Reject: it does not.',[])});
+ const people=[{id:'s-bob',user:'bob'},{id:'s-alice',user:'alice'}];
+ const roleDash=(g)=>({user:'alice',handoff_list:[],sessions:people,left:[],inbox:[],waiting:[roleOnly('apr-x','s-bob'),roleOnly('apr-y','s-bob'),roleOnly('apr-z','s-alice')],
+  ...(g?{inbox_groups:g,inbox_counts:{action:g.length,info:0,items:3}}:{})});
+ const gr=(id,approvals)=>({id,kind:'approval',handoff:'',needs_action:true,count:approvals.length,items:approvals.map(a=>'approval:'+a),approvals,age:'1d'});
+ let r=mineOf(roleDash(null));assert.deepEqual(r.approvals,['apr-x','apr-y','apr-z'],'role-only approvals left Approvals');assert.deepEqual(r.mine,['apr-z'],'ungrouped: another person’s approval is Mine: '+r.mine);
+ r=mineOf(roleDash([gr('group:x',['apr-x']),gr('group:y',['apr-y']),gr('group:z',['apr-z'])]));assert.equal(r.approvals.length,3);assert.deepEqual(r.mine,['apr-z'],'grouped: another person’s approval is Mine: '+r.mine);
+ r=mineOf(roleDash([gr('group:xy',['apr-x','apr-y']),gr('group:z',['apr-z'])]));assert.equal(r.approvals.length,2);assert.deepEqual(r.mine,['apr-z'],'a group of another person’s approvals is Mine: '+r.mine);
+ r=mineOf(roleDash([gr('group:xz',['apr-x','apr-z']),gr('group:y',['apr-y'])]));assert.equal(r.mine.length,1,'a group holding one of my approvals left Mine: '+r.mine);
+ // Approvals on a task of my own stay Mine, grouped.
+ r=JSON.parse(w.eval('JSON.stringify(inboxSets(lastDash).mine.map(x=>x.approval||x.ref))'));assert(r.includes('apr-1')&&r.includes('apr-4'),'my own task’s approvals left Mine: '+r);
+
  // 7. Phone: every new control is a 44px touch target, and the detail's back link and actions too.
  assert(/@media\(max-width:860px\),\(pointer:coarse\)\{\[data-group-answer\],\[data-trust\],\[data-batch\],\[data-standing-revoke\],\[data-standing-copy\],\.plain-details>summary,\.ib-tools button,\.ib-standing button\{min-height:44px;min-width:44px\}/.test(html),'the new controls are not tap-sized on a phone');
  assert(/\.ib-back\{display:inline-block;min-height:44px\}/.test(html)&&/\.ib-detail \.kact button,\.ib-detail \.kact a\{min-height:44px\}/.test(html),'the Inbox detail is not tap-sized on a phone');
