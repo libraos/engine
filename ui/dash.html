@@ -443,7 +443,7 @@ input,textarea,select{background:var(--panel);border:1px solid var(--edge);borde
 .tw-more{display:none}.tw-panel[hidden]{display:none}
 .tw-panel>details.wlog>summary,.tw-panel>details.tfiles>summary,.tw-panel>details.tterm>summary,.tw-changes details.openpr-changes>summary{display:none}
 .tw-side.iprops{padding:8px 14px 14px}.tw-side .tw-tabs{margin:0 -14px 8px;padding:0 8px}
-.tw-approval-details h5{margin:0}.tw-approval-details p{margin:0 0 6px;font-size:var(--fs-s);overflow-wrap:anywhere}
+.gate-findings{margin:4px 0 6px;padding-left:18px;font-size:var(--fs-s);overflow-wrap:anywhere;white-space:pre-wrap}.gate-state{font-weight:600}.tw-approval-details h5{margin:0}.tw-approval-details p{margin:0 0 6px;font-size:var(--fs-s);overflow-wrap:anywhere}
 .tw-conv{gap:6px}.tw-msg{background:var(--sunk);border-radius:var(--r-m);padding:6px 10px;color:var(--fg)}.tw-msg.tw-me{background:var(--hover);margin-left:24px}.tw-msg b{font-weight:600}.tw-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 .tw-msgbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end;border-top:1px solid var(--line);padding-top:12px;margin-top:8px}.tw-msgbox[hidden]{display:none}.tw-msgbox .field-hint,.tw-msgbox .tw-gone{grid-column:1/-1;margin:0}
 .tw-field{display:grid;gap:4px;font-size:var(--fs-s)}.tw-input{width:100%;resize:vertical;min-height:44px;font:inherit}
@@ -8328,8 +8328,51 @@ function approvalDetailSections(d,app){if(!d)return [];
   for(const r of d.approval_records||[]){const label=approvalChatLabel(r);if(label)chat.push(row('approval-chat',{'data-approval':r.approval||null,'data-prompt':r.answer_prompt},
     r.approval?[el('code',{},r.approval),' ']:null,label))}
   return [section('approvals','Approvals closed without an answer',closed),section('approvals-chat','Approved in chat',chat)].filter(Boolean)}
+// region:review-gate: the sensitive review gate on a task's Details (GET /api/taskdetail's review_gate), in the
+// team dash and the app. It says why the change is sensitive, what the review of the held head says (none, its
+// blocking findings, partial, or not readable) and whether it is held, passed or waived by whom at which head and
+// why, the findings still listed after a waiver. Waive is drawn only where the server says may_waive for this
+// request; the action review_waive is checked again, whatever this page sends. Every string here comes from a
+// worker's branch or a review: it goes in as text (el), never as HTML.
+const GATE_STATE={hold:'Held',waived:'Waived',pass:'Passed'};
+function reviewGateFindings(rv){const fs=rv&&Array.isArray(rv.findings)?rv.findings:[];const n=Number(rv&&rv.findings_withheld)||0;
+  if(!fs.length&&!n)return null;
+  return el('ul',{class:'gate-findings','data-k':'gate-findings'},fs.map(f=>el('li',{'data-tier':String(f&&f.tier||'')},String(f&&f.text||''))),n?el('li',{'data-k':'gate-withheld'},n+' more not shown: its text looked like a secret, so only the count was kept.'):null)}
+function reviewGateReviewLine(g){const rv=g.review||{},head=String(g.head_short||'');
+  switch(rv.state){
+    case 'none':return 'Review: none. No review of '+head+' by delivery is on record.';
+    case 'blocking':{const n=Number(rv.blocking)||0;return 'Review: '+n+' blocking finding'+(n===1?'':'s')+' on '+head+'.'}
+    case 'partial':return 'Review: partial. '+String(rv.line||'It did not see the whole change.');
+    case 'unreadable':return 'Review: not readable. '+String(rv.line||'');
+    case 'clean':return 'Review: nothing blocking on '+head+'.';
+  }return 'Review: '+String(rv.line||'unknown')+'.'}
+function reviewGateSection(hid,d,app,ro,after){const g=d&&d.review_gate;if(!g||typeof g!=='object')return null;
+  const reasons=(Array.isArray(g.reasons)?g.reasons:[]).map(String),rv=g.review||{},w=g.waiver,st=String(g.state||'');
+  const p=(k,...kids)=>el('p',{class:app?'app-note':null,'data-k':k},...kids);
+  const kids=[app?el('h4',{},'Sensitive review gate'):el('h5',{class:'sec'},'Sensitive review gate'),
+    el('span',{class:app?'app-verdict':'gate-state','data-gate':st},GATE_STATE[st]||word(st)),' ',el('code',{'data-k':'gate-head',title:String(g.head||'')},String(g.head_short||'')),
+    p('gate-reasons','Sensitive because '+reasons.join('; ')+'.'),
+    p('gate-review',reviewGateReviewLine(g)),reviewGateFindings(rv)];
+  if(st==='hold')kids.push(p('gate-held','Held: '+String(g.detail||'')+'. Nothing merges, joins a train or is published until a review of exactly '+String(g.head_short||'')+' finds nothing blocking'+(g.waiver_passes===false?'; a waiver of the review does not pass this hold.':', or a person waives it.')));
+  if(w&&(st==='waived'||st==='hold'))kids.push(p('gate-waiver','Waived by '+String(w.by||'a person')+' at '+String(w.head_short||'')+(w.via?' ('+String(w.via)+')':'')+(w.at?' on '+String(w.at).slice(0,10):'')+': '+String(w.reason||'')+(st==='hold'?' (the waiver passes the review only, so it does not pass this hold)':'')));
+  if(st==='hold'&&g.may_waive===true&&!ro)kids.push(el('div',{style:'margin-top:8px','data-app-write':''},el('button',{type:'button',class:app?'app-btn':null,'data-write':true,'data-act':'review_waive',onclick:()=>reviewWaiveSheet(hid,g,after)},'Waive review…')));
+  else if(st==='hold'&&g.waive_why_not)kids.push(p('gate-why-not',String(g.waive_why_not)));
+  return el('section',{class:app?'app-psec':'tw-approval-details','data-sec':'review-gate'},kids)}
+function reviewWaiveSheet(hid,g,after){const reasons=(Array.isArray(g.reasons)?g.reasons:[]).map(String),rv=g.review||{};
+  const content=el('div',{'data-k':'waive-what'},
+    el('p',{},'Head: ',el('code',{'data-k':'waive-head'},String(g.head_short||'')),' (exactly this commit; a new commit needs a new review or waiver).'),
+    el('p',{},'Sensitive because '+reasons.join('; ')+'.'),el('p',{},reviewGateReviewLine(g)),reviewGateFindings(rv),
+    el('p',{},'The findings stay listed after the waiver; your name, the head and your reason are kept and shown.'));
+  return sheet({title:'Waive the review of '+String(g.head_short||'')+'?',description:'This head lands without the independent review. Say why.',action:'Waive review',pending:'Waiving…',caution:true,content,
+    fields:[{name:'reason',label:'Reason',required:true,maxlength:1000,hint:'One line, kept and shown on the task, its history and the pull request. No secrets.'}],
+    validate:v=>/[\u0000-\u001f\u007f]/.test(v.reason)?['reason','The reason is one line of text.']:null,
+    onSubmit:async v=>{const ref=hid+':waive';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Waiving…';
+      try{await act({action:'review_waive',id:hid,head:String(g.head||''),reason:v.reason});toast('Review waived for '+String(g.head_short||''),true)}
+      finally{delete PENDING[ref];if(after)after()}}})}
+// end:review-gate
 function twApprovalDetails(hid){const box=el('div',{}),c=AW_DET[hid];
-  const fill=c=>box.replaceChildren(...approvalDetailSections(c&&c.data,false));
+  const after=()=>awDetailLoad(hid).then(next=>{if(box.isConnected)fill(next)});
+  const fill=c=>box.replaceChildren(...[reviewGateSection(hid,c&&c.data,false,false,after)].filter(Boolean),...approvalDetailSections(c&&c.data,false));
   fill(c);
   awDetailLoad(hid,15000).then(next=>{if(box.isConnected)fill(next)});
   return box}
@@ -8376,7 +8419,8 @@ function awDetails(hid,load){const box=awSec('details');
         const requests=Number(b.requests)||0,reason=Object.hasOwn(reasonLabels,b.reason)?reasonLabels[b.reason]:'Other';
         return el('li',{'data-k':'blocked-host','data-reason':b.reason||null},el('code',{},String(b.host||'')),' · ',reason,' · ',requests+(requests===1?' request':' requests'))})),
       d.blocked_connections_hint?el('p',{class:'app-note','data-k':'blocked-hint'},d.blocked_connections_hint):null):null;
-    box.replaceChildren(agent,budget,delivery,stale,blocked,...approvalDetailSections(d,true))};
+    const gate=reviewGateSection(hid,d,true,AW.ro,()=>awDetailLoad(hid).then(draw));
+    box.replaceChildren(agent,budget,delivery,gate,stale,blocked,...approvalDetailSections(d,true))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser
