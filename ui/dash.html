@@ -233,6 +233,7 @@ details.tech{font-size:var(--fs-s);color:var(--mute);min-width:0;overflow-wrap:a
 .check-run{border-top:1px solid var(--line);padding:6px 0;min-width:0;overflow-wrap:anywhere}.check-run .kmeta{flex-wrap:wrap;gap:4px 10px}
 .check-result{font-weight:600}.check-result.is-passed{color:var(--green)}.check-result.is-failed,.check-result.is-timed_out{color:var(--red)}.check-result.is-no_tests{color:var(--amber)}
 .check-noev{color:var(--amber);border:1px solid currentColor;border-radius:4px;padding:0 4px;font-size:var(--fs-s)}.check-note{font-size:var(--fs-s);color:var(--mute);margin:2px 0}
+.check-tc{margin:2px 0;font-size:var(--fs-s)}.check-tc>summary{cursor:pointer;overflow-wrap:anywhere}.check-tc-mark{color:var(--amber);border:1px solid currentColor;border-radius:4px;padding:0 4px}.check-tc ul{margin:2px 0 4px;padding-left:18px}.check-tc li{overflow-wrap:anywhere}.check-tc code{font-size:12px}
 .check-tail{white-space:pre-wrap;overflow:auto;max-width:100%;max-height:260px;font-size:12px;margin:4px 0;box-sizing:border-box}
 /* end:css-checks */
 /* region:css-worker-log: a worker's log, read only, on its task */
@@ -3323,7 +3324,17 @@ function checkRunRow(v){const res=String(v.result||''),rv=String(v.revert_test||
       noev?el('span',{class:'check-noev',title:rv},'not evidence'):null),
     rv?el('p',{class:'check-note'},'Revert test: '+rv):null,
     v.failure?el('p',{class:'check-note'},'Failing: '+v.failure):null,
+    checkTestChanges(v.test_changes),
     v.tail?el('details',{class:'check-tail-box'},el('summary',{},'Output tail'),el('pre',{class:'check-tail'},v.tail)):null)}
+// checkTestChanges is what the branch did to its tests since its base (#1090):
+// test files deleted, tests removed and skips added, as handoff show lists them
+// in a verification's test_changes. A fact for the reader, never a failure, so
+// it is drawn as a note, not in the result's colour.
+const TEST_CHANGE_LISTS=[['deleted_files','Test files deleted'],['removed_tests','Tests removed'],['skips_added','Skips added']];
+function checkTestChanges(t){if(!t||typeof t!=='object'||!t.summary)return null;
+  const lists=TEST_CHANGE_LISTS.filter(([k])=>Array.isArray(t[k])&&t[k].length).map(([k,label])=>el('div',{class:'check-tc-list','data-kind':k},el('span',{class:'mute'},label+':'),el('ul',{},t[k].map(x=>el('li',{},el('code',{},String(x)))))));
+  return el('details',{class:'check-tc'},el('summary',{},el('span',{class:'check-tc-mark'},'tests weakened'),' '+t.summary),
+    t.note?el('p',{class:'check-note'},t.note):null,lists)}
 function checksFill(box,c){if(c.error){box.replaceChildren(el('h5',{},'Checks'),el('p',{class:'mute'},'The check runs could not be read: '+c.error));return}
   const d=c.data;if(!d)return;const runs=d.runs||[];
   if(d.none){box.replaceChildren(el('h5',{},'Checks'),el('p',{class:'mute checks-none'},d.none));return}
@@ -7011,7 +7022,7 @@ function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRen
   const edit=canEdit?el('div',{class:'trig-actions'},el('button',{type:'button','data-write':'','data-trig-action':'edit-issues','data-disabled-reason':editWhy||null,onclick:()=>trigIssueEdit()},'Edit issue settings'),editWhy?el('span',{class:'trig-small','data-edit-why':''},editWhy):null):null;
   const setTitle=hostsShown?'This server’s settings':'Settings now';
   const settings=el('section',{class:'trig-col','data-trig':'settings','aria-label':setTitle},el('h3',{},setTitle),hostsShown?el('p',{class:'trig-small','data-trig':'own-note'},'[triggers] in this server’s config.toml. Each joined host has its own, under Hosts.'):null,el('div',{class:'trig-card'},settingsPairs([['Repositories',trigList(st.repos)],['Authors',trigList(st.authors)],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day],...trigBacklogPairs(st),
-    ['Checkouts',dirs.length?dirs.map(([r,p])=>el('div',{},r+': ',el('code',{},p))):''],...(trigList(st.not_in_sync_repos)?[['Not in [sync] repos',trigList(st.not_in_sync_repos)]]:[])]),edit));
+    ['Checkouts',dirs.length?dirs.map(([r,p])=>el('div',{},r+': ',el('code',{},p))):''],...(trigList(st.not_in_sync_repos)?[['Not in [sync] repos',trigList(st.not_in_sync_repos)]]:[]),...(trigList(st.no_check_repos)?[['No check',el('div',{'data-trig':'no-check'},trigList(st.no_check_repos),st.no_check_note?el('div',{class:'trig-small'},st.no_check_note):null)]]:[])]),edit));
   const heldList=trigHeldList(st),held=heldList?el('section',{class:'trig-col','data-trig':'held','aria-label':'Held back'},el('h3',{},'Held back'),el('div',{class:'trig-card'},heldList)):null;
   const repo=el('input',{type:'text',id:'trig-repo',value:d.repo||'',placeholder:'OWNER/NAME',autocomplete:'off'}),author=el('input',{type:'text',id:'trig-author',value:d.author||'',placeholder:'GitHub login',autocomplete:'off'});
   const fill=el('form',{class:'trig-fill',onsubmit:e=>{e.preventDefault();TRIG.repo=repo.value.trim();TRIG.author=author.value.trim();trigLoad()}},el('label',{for:'trig-repo'},'Repository',repo),el('label',{for:'trig-author'},'Author whose PRs and issues fire',author),el('button',{type:'submit'},'Fill in'));
