@@ -9,7 +9,8 @@ const task=id=>({id,title:'Task '+id,goal:'Task '+id,state:'claimed',claimer:'s-
 const dash={user:'alice',role:'owner',now,handoff_list:[task('hof-runs'),task('hof-none')],sessions:[],done:[],waiting:[],claims:[],messages:[]};
 // What the API sends for hof-runs: fail, fail, pass, newest first, as handoff show lists them.
 const runs=[
- {actor:'s-bob',user:'bob',result:'passed',command:'go test ./...',dir:'/w',at:'2026-11-12T10:30:00Z',exit:0,tests:'6 tests',revert_test:'not evidence: the 2 tests pass with the change\'s 1 non-test file(s) reverted, so the check does not show the change works',wall_s:7},
+ {actor:'s-bob',user:'bob',result:'passed',command:'go test ./...',dir:'/w',at:'2026-11-12T10:30:00Z',exit:0,tests:'6 tests',revert_test:'not evidence: the 2 tests pass with the change\'s 1 non-test file(s) reverted, so the check does not show the change works',wall_s:7,
+  test_changes:{summary:'1 test file deleted, 1 skip added',note:'a fact for the reader, not a failure: the check passes whatever a branch does to its tests',deleted_files:['pkg/old_test.go'],skips_added:['pkg/a_test.go: TestA t.Skip '+evil]}},
  {actor:'s-alice',user:'alice',result:'failed',command:'go test ./...',dir:'/w',at:'2026-11-12T10:20:00Z',exit:1,wall_s:5,failure:'TestBeta',tail:'--- FAIL: TestBeta '+evil},
  {actor:'s-alice',result:'timed_out',command:'go test ./...',dir:'/w',at:'2026-11-12T10:10:00Z',tests:'4 tests',wall_s:600}];
 const checks={'hof-runs':{handoff:'hof-runs',check:'go test ./...',runs},'hof-none':{handoff:'hof-none',check:'',runs:[],none:'This task has no check.'}};
@@ -45,6 +46,13 @@ const w=dom.window,tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{fo
   assert.equal(p.querySelector('time').getAttribute('datetime'),'2026-11-12T10:30:00Z');
   for(const want of ['alice · s-alice','5s','tests not counted','Failing: TestBeta','--- FAIL: TestBeta '+evil])assert(f.textContent.includes(want),'failed run lacks '+want+': '+f.textContent);
   assert(!f.textContent.includes('not evidence'),'not evidence on a run the revert test did not mark');
+  // What the branch did to its tests (#1090): the summary, each list as text, on the run that has it only.
+  const tc=p.querySelector('details.check-tc');assert(tc,'passed run does not show its test changes');
+  assert(tc.querySelector('summary').textContent.includes('tests weakened 1 test file deleted, 1 skip added'),tc.textContent);
+  assert.deepEqual([...tc.querySelectorAll('.check-tc-list')].map(x=>x.dataset.kind),['deleted_files','skips_added'],'lists not in order or an empty one drawn');
+  assert.deepEqual([...tc.querySelectorAll('li')].map(x=>x.textContent),['pkg/old_test.go','pkg/a_test.go: TestA t.Skip '+evil]);
+  assert(tc.textContent.includes('not a failure'),'no note that it is not a failure');
+  assert(!f.querySelector('.check-tc')&&!t.querySelector('.check-tc'),'test changes on a run without them');
   assert(!box.querySelector('img'),'output tail became markup');
   assert(f.querySelector('pre.check-tail').textContent.endsWith(evil),'tail not shown as text');
   for(const want of ['s-alice','4 tests','10 min'])assert(t.textContent.includes(want),'timed out run lacks '+want+': '+t.textContent);

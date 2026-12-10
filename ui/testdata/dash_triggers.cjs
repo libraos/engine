@@ -18,7 +18,7 @@ const toml='[triggers]\nenabled = false # on from a terminal: agentd config set 
 const templates=[{name:'ci-red',title:'Fix red CI on my PRs',about:'When CI goes red.',budget:'30m',max_per_day:3,toml},
  {name:'issue-label',title:'Fix issues I label, and red CI',about:'When labelled.',label:'agentd:fix',budget:'45m',max_per_day:3,toml:toml.replace('budget = "30m"','label = "agentd:fix"\nbudget = "45m"')}];
 // on is what the server sends while triggers are on and cannot fire.
-const on={enabled:true,problem:'[triggers] authors is empty'+evil,problem_when_enabled:'',repos:['o/r','o/other'],authors:[],label:'',budget:'30m',max_per_day:4,dirs:{'o/r':'/w/r'},not_in_sync_repos:['o/other'],
+const on={enabled:true,problem:'[triggers] authors is empty'+evil,problem_when_enabled:'',repos:['o/r','o/other'],authors:[],label:'',budget:'30m',max_per_day:4,dirs:{'o/r':'/w/r'},not_in_sync_repos:['o/other'],no_check_repos:['o/r'],no_check_note:'names no check'+evil,
  offers:[{key:'pr:o/r#12:x',kind:'pr',repo:'o/r',number:12,head_sha:'0123456789abcdef0123',handoff:'hof-12',error:null,created:now,updated:now},
   {key:'issue:o/r#7',kind:'issue',repo:'o/r',number:7,head_sha:null,handoff:null,error:'git fetch failed'+evil,created:now,updated:now}],
  // a paced [triggers.backlog] (#1259): 3 of 8 fired, the next due at a time
@@ -84,6 +84,8 @@ const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textCon
  assert.deepEqual([...body().children].map(n=>n.dataset.trig||n.className),['state','trig-cols','offers','schedules'],'Latest runs is not under the columns, with Schedules under it');assert(!cols.querySelector('[data-trig=offers]'),'Latest runs is still in a column');
  assert.equal(p['Repositories'],'o/r, o/other');assert.equal(p['Authors'],'Not configured');assert.equal(p['Issue label'],'Not set: issues start nothing');
  assert.equal(p['Budget'],'30m');assert.equal(p['Most a day'],'4');assert.equal(p['Checkouts'],'o/r: /w/r');assert.equal(p['Not in [sync] repos'],'o/other');
+ // A repository whose task file names no check, said up front with the note (#1090), as text.
+ assert.equal(p['No check'],'o/rnames no check'+evil);assert(body().querySelector('[data-trig=no-check] .trig-small'),'the no-check note is not its own line');
  const rows=[...body().querySelectorAll('[data-trig=offers] tbody tr')];assert.equal(rows.length,2,'want two offers');
  const cells=r=>Object.fromEntries([...r.querySelectorAll('td')].map(td=>[td.dataset.label,td.textContent]));
  assert.deepEqual({...cells(rows[0]),When:''},{When:'',Kind:'PR went red',For:'o/r#12',Commit:'0123456789ab',Task:'hof-12',Error:'—'});
@@ -131,6 +133,7 @@ const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textCon
  // Off: the enable command, what would stop it, and Write through Settings.
  mode='off';button(doc.getElementById('page-triggers'),'Refresh').click();await settle();p=pairs();
  assert(!('Nightly backlog' in p)&&!body().querySelector('[data-trig=backlog]'),'an unpaced backlog shows on the page');
+ assert(!('No check' in p),'No check shows with every repository naming one');
  assert.equal(state().querySelector('strong').textContent,'Off. Nothing starts a worker on its own.');
  assert.equal(state().querySelector('.trig-small').textContent,'Off. Turned on from a terminal: agentd config set triggers.enabled true. Would still not fire: [triggers.dirs] has no checkout for o/r');
  assert.equal(state().querySelector('[data-trig=later]').textContent,'[triggers.dirs] has no checkout for o/r');
