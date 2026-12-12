@@ -144,7 +144,15 @@ const usable=doc=>[...doc.querySelectorAll('#issue-detail .tw-top .tw-acts butto
   assert.deepEqual(keys({...b,worker_state:'waiting_answer',mark:'needs_you'}),['answer']);assert.equal(what({...b,worker_state:'waiting_answer'})[0].cli,'libraos-engine handoff answer hof-x --text "..."');
   assert.deepEqual(keys({...b,worker_state:'blocked',mark:'needs_you'}),['show','takeover','cancel']);
   assert.deepEqual(keys({...b,worker_state:'blocked',mark:'needs_you'},['takeover','cancel']),['show']);
-  assert.deepEqual(keys({...b,parked:'finalization',mark:'needs_you'}),['resume']);
+  assert.deepEqual(keys({...b,parked:'finalization',mark:'needs_you'}),['resume'],'a server that names no park step');
+  // The server's park step (libraos/core#853, #1187) in place of handoff resume; its button (have: unpark) leaves nothing to list.
+  const ps=(key,cli)=>({key,cli:'libraos-engine handoff '+cli,hint:'hint for '+key});
+  const lease={...b,state:'offered',parked:'breaker: 3 failed attempts',mark:'needs_you',park_step:ps('unpark','unpark hof-x')};
+  assert.deepEqual(what(lease).map(x=>[x.key,x.label,x.cli,x.hint]),[['unpark','Unpark it','libraos-engine handoff unpark hof-x','hint for unpark']],'a lease park');
+  assert.deepEqual(keys(lease,['unpark']),[],'Unpark is listed beside its button');
+  assert.equal(what({...lease,park_step:ps('dispatch','dispatch hof-x --anyway')})[0].label,'Start it anyway');
+  assert.equal(what({...lease,park_step:ps('dispatch_force','dispatch hof-x --force')})[0].label,'Start it again');
+  assert.equal(w.eval('needHave(lastDash,'+JSON.stringify({...row(),unpark:{may:true,cli:'x',version:2}})+',[]).has("unpark")'),true,'needHave does not count the Unpark button');
   assert.deepEqual(keys({...b,mark:'needs_you'},[],{rows:[{what:'approval',ref:'apr-1',handoff:'hof-x',can_answer:false,required_role:'owner'}]}),['approval']);
   assert.deepEqual(keys({...b,mark:'needs_you'}),['show'],'a bare Needs you has nothing');
   assert.deepEqual(keys({...b,mark:'needs_you'},['inbox']),[],'an approval row with buttons got a command too');

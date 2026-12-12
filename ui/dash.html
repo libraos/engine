@@ -4907,8 +4907,8 @@ function twActions(dash,h,hid){const box=el('span',{class:'kact tw-acts'}),fixed
   const fill=c=>{const d=c&&c.data,ask=d&&d.proposed&&!d.pr&&(d.files||[]).length;box.replaceChildren(...fixed,...(ask?openPRButtons(d):[]));if(typeof lockState==='function')try{lockState()}catch(e){}};
   fill(OPENPR[hid]);if(hid)openPRLoad(hid).then(c=>{if(box.isConnected)fill(c)});return box}
 // region:task-actions
-// taskActions are Take over, Open in editor and Cancel task in the workspace's top bar (#562), each where
-// the snapshot offers it (h.takeover, h.editor, h.cancel: may and why_not are the server's rule for this
+// taskActions are Take over, Open in editor, Raise budget, Unpark, Restore and Cancel task in the workspace's top
+// bar (#562), each where the snapshot offers it (h.takeover, h.editor, h.raise, h.unpark, h.cancel: may and why_not are the server's rule for this
 // person) and each with its CLI command, on the button and in its confirmation. Open in editor appears only
 // on a dash that may start a program on this host (dash.editor.local: loopback, opened from loopback).
 function taskShellWord(w){w=String(w);return /^[A-Za-z0-9_.\/:=+@%,-]+$/.test(w)?w:"'"+w.replace(/'/g,"'\\''")+"'"}
@@ -4920,10 +4920,12 @@ function taskActions(d,h){if(!h||h.read_only)return [];if(PENDING[h.id+':task'])
     out.push(taskActButton('editor','Open in editor',h.editor.may===false?h.editor.why_not||'You cannot open this task.':ed.why_not||null,cli,()=>openTaskInEditor(h)))}
   // Raise budget (#1186): a worker stopped at its budget resumes; while it is offered, Cancel task is not the loudest.
   if(h.raise)out.push(taskActButton('budget','Raise budget',h.raise.may===false?h.raise.why_not||'You cannot raise this task’s budget.':null,h.raise.cli,()=>raiseTask(h),'primary'));
+  // Unpark (libraos/core#853): a park the lease protocol or a cloud submit left is cleared, as handoff unpark is at a terminal.
+  if(h.unpark)out.push(taskActButton('unpark','Unpark',h.unpark.may===false?h.unpark.why_not||'You cannot clear this task’s park.':null,h.unpark.cli,()=>unparkTask(h),'primary'));
   // Restore (libraos/core#1563): a task retired as stale comes back as it was, its history kept.
   const sr=h.stale_retired&&h.stale_retired.restore;
   if(sr)out.push(taskActButton('restore','Restore',sr.may===false?sr.why_not||'You cannot restore this task.':null,sr.command,()=>restoreTask(h),'primary'));
-  if(h.cancel)out.push(taskActButton('cancel','Cancel task',h.cancel.may===false?h.cancel.why_not||'You cannot cancel this task.':null,h.cancel.cli,()=>cancelTask(h),h.raise&&h.raise.may!==false?null:'no'));
+  if(h.cancel)out.push(taskActButton('cancel','Cancel task',h.cancel.may===false?h.cancel.why_not||'You cannot cancel this task.':null,h.cancel.cli,()=>cancelTask(h),h.raise&&h.raise.may!==false||h.unpark&&h.unpark.may!==false?null:'no'));
   return out}
 // budgetCheck (#1186): a budget the person typed, read as handoff budget reads one: at most one duration (90m, 2h,
 // 1h30m) and one dollar amount ($10), comma-separated, at most 64 characters. The server checks it again.
@@ -4940,6 +4942,13 @@ function raiseTask(h){const r=h.raise;if(!r||r.may===false||h.read_only||h.origi
     setup:api=>api.inputs.budget.addEventListener('input',()=>{code.textContent=String(r.cli).replace(/--budget .*$/,'--budget '+taskShellWord(api.inputs.budget.value.trim()||r.suggest||''))}),
     onSubmit:async v=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Raising…';
       try{const j=await act({action:'budget',id:h.id,budget:v.budget,version:r.version});toast(j.unchanged?'The budget is already '+j.budget:j.resumed?'Budget raised to '+j.budget+': its worker starts again':'Budget raised to '+j.budget,true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
+// unparkTask: POST unpark (libraos/core#853) with the version the page showed, so a second click or one after the
+// park changed clears nothing. The server holds who may (an owner or the project's admin, a person signed in as
+// themselves) and says why not on h.unpark; this only asks first.
+function unparkTask(h){const u=h.unpark;if(!u||u.may===false||h.read_only||h.origin==='host')return;const cloud=u.park==='cloud_submit';
+  return sheet({title:'Unpark this task?',description:'“'+taskName(h)+'” is parked. '+(cloud?'Fix what the refusal names first: clearing the park submits it to Cloud Workers again.':'Clearing the park lets a worker take it again, on a new retry chain with a new budget count.'),action:'Unpark',pending:'Unparking…',content:taskCliNote(u.cli),
+    onSubmit:async()=>{const ref=h.id+':task';if(PENDING[ref])return 'This action is already running.';PENDING[ref]='Unparking…';
+      try{await act({action:'unpark',id:h.id,version:u.version});toast(cloud?'Park cleared: it is submitted to Cloud Workers again':'Park cleared: a worker takes it again',true)}finally{delete PENDING[ref];if(lastDash)render(lastDash);refresh()}}})}
 // restoreTask: POST restore_stale (libraos/core#1563). Retiring a finished, undelivered task that nothing
 // changed for [delivery] stale_after only marked it: nothing was deleted, it reads Stale and counts as
 // abandoned. Restore takes the mark off, so it reads and counts as it did before.
@@ -4976,12 +4985,16 @@ function needsPerson(h){if(!h||!h.id||/^(done|cancelled|declined)$/.test(h.state
 function needBudget(h){const b=String(h.budget||(h.retry&&h.retry.budget)||'').trim(),parts=b?b.split(','):[],out=[];
   for(const p of parts){const m=/^\s*(\$?)(\d+(?:\.\d+)?)(m|h)?\s*$/.exec(p);if(!m||(!m[1]&&!m[3]))return '60m';const n=Number(m[2])*2;out.push(m[1]+(Number.isInteger(n)?n:n.toFixed(2))+(m[3]||''))}
   return out.length?out.join(','):'60m'}
+const PARK_STEP_LABEL={unpark:'Unpark it',dispatch:'Start it again',dispatch_force:'Start it again',approval:'Answer the approval',show:'See it on its device'};
 function needWhat(h,have,mirror,rows,relay){const id=h.id,ws=h.worker_state||'',out=[],cmd=CLI+' handoff ';
   const raise=(relay&&relay.raise)||h.raise||null,budgetStop=needBudgetStop(h)||!!raise,stopped=needStopped(h)||budgetStop;
   const add=(key,label,cli,hint)=>{if(!have.has(key)&&!out.some(x=>x.key===key))out.push({key,label,cli,hint})};
   if(ws==='waiting_answer')add('answer','Answer its question',cmd+'answer '+id+' --text "..."','The worker waits for your answer, its budget paused.');
   if(ws==='blocked')add('show','See what it waits on',cmd+'show '+id,'Its worker is blocked: answer it'+(mirror?' on its device':' with the message box under History')+', or take it over.');
-  if(h.parked)add('resume','Resume it',cmd+'resume '+id,'An owner or the project’s lead, at their own terminal.');
+  // The server names the step that clears this park (park_step, libraos/core#1187); an older server sends none.
+  const ps=h.parked&&h.park_step;
+  if(ps&&ps.key&&ps.cli)add(ps.key,/ --anyway\b/.test(ps.cli)?'Start it anyway':PARK_STEP_LABEL[ps.key]||'Clear the park',ps.cli,ps.hint||'');
+  else if(h.parked)add('resume','Resume it',cmd+'resume '+id,'An owner or the project’s lead, at their own terminal.');
   const ask=(rows||[]).find(x=>(x.what==='approval'||x.kind==='approval')&&x.can_answer===false);
   if(ask)add('approval','See who may answer',CLI+' approval list',capFirst(ask.answer_hint||'An approval waits for '+(ask.required_role?'a '+ask.required_role:'an owner')+': your role cannot answer it.'));
   if(stopped||ws==='blocked'){
@@ -5009,7 +5022,7 @@ function needBlock(h,have,o={}){if(!needsPerson(h)&&!(o.relay&&(o.relay.raise||o
 function needHave(dash,h,rows){const have=new Set();if(!h||h.read_only||!(dash.handoff_list||[]).some(y=>y.id===h.id))return have;
   if((rows||[]).some(x=>x.what!=='issue'&&x.kind!=='stale'&&x.can_answer!==false))have.add('inbox');
   if(handoffWorkerActions(dash,h).length&&(h.retry||!h.dispatched))have.add('dispatch');
-  if(h.takeover)have.add('takeover');if(h.cancel)have.add('cancel');if(h.raise)have.add('budget');return have}
+  if(h.takeover)have.add('takeover');if(h.cancel)have.add('cancel');if(h.raise)have.add('budget');if(h.unpark)have.add('unpark');return have}
 // end:need-actions
 // #603: a worker's commits since dispatch are its change whatever branch it worked on. A branch agentd
 // did not make (foreign) is shown, and only publishing says why it is not pushed; "has not committed"

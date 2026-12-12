@@ -5,7 +5,10 @@
 // not, carries its CLI command, and posts its action: takeover and cancel after a confirmation, cancel
 // only with a reason. Raise budget (#1186) on a worker stopped at its budget: before Cancel task, primary, with Cancel
 // task plain; its sheet prefills the suggested amount, checks the person's own, shows the command for it and posts it
-// with the version shown; disabled with the server's reason for someone who may not. Run in every mode:
+// with the version shown; disabled with the server's reason for someone who may not. Unpark (libraos/core#853) on a
+// parked task the snapshot offers it for (h.unpark): primary, with Cancel task plain, its command on the button and in
+// its confirmation, posting the version shown; not listed again as a command; disabled with the server's reason for
+// someone who may not, and a refusal (the park changed) stays in the sheet. Run in every mode:
 // DASH_UI_DOM_MODULE=/path/to/jsdom DASH_UI_PHONE=0|1 DASH_UI_THEME=light|dark node testdata/dash_taskactions.cjs dash.html
 const fs=require('fs'),assert=require('assert');
 const {JSDOM,VirtualConsole}=require(process.env.DASH_UI_DOM_MODULE||'jsdom');
@@ -25,8 +28,15 @@ const budgeted={...base,id:'hof-bud',goal:'A worker stopped at its budget',state
  takeover:{may:true,cli:cmd('hof-bud','claim ID --takeover')},cancel:{may:true,cli:cmd('hof-bud','done ID --cancel --reason TEXT')}};
 const bobBudget={...budgeted,id:'hof-bob-bud',from:'s-bob',from_user:'bob',raise:{...budgeted.raise,may:false,why_not:'only the handoff\'s sender or an owner may raise its budget',cli:cmd('hof-bob-bud',"budget ID --budget '60m,$10'")},
  takeover:{...budgeted.takeover,may:false,why_not:'only the handoff\'s sender or an owner may take it over'},cancel:{...budgeted.cancel,may:false,why_not:'only the handoff\'s sender or an owner may cancel it'}};
+const parkedT={...base,id:'hof-park',goal:'Parked after its breaker tripped',state:'offered',worker:'claude',dispatched:true,parked:'breaker: 3 failed attempts',mark:'needs_you',version:7,
+ unpark:{may:true,cli:cmd('hof-park','unpark ID'),version:7,park:'breaker'},park_step:{key:'unpark',cli:cmd('hof-park','unpark ID'),hint:'An owner or the project’s admin clears the park; a worker then leases it again on a new retry chain.'},
+ cancel:{may:true,cli:cmd('hof-park','done ID --cancel --reason TEXT')}};
+const cloudParked={...parkedT,id:'hof-cpark',parked:'cloud submit: refused',state:'claimed',unpark:{...parkedT.unpark,cli:cmd('hof-cpark','unpark ID'),version:3,park:'cloud_submit'},
+ park_step:{...parkedT.park_step,cli:cmd('hof-cpark','unpark ID')},cancel:{may:true,cli:cmd('hof-cpark','done ID --cancel --reason TEXT')}};
+const bobParked={...parkedT,id:'hof-bob-park',from:'s-bob',from_user:'bob',unpark:{...parkedT.unpark,may:false,why_not:'only an owner or the project\'s admin may clear a park',cli:cmd('hof-bob-park','unpark ID')},
+ park_step:{...parkedT.park_step,cli:cmd('hof-bob-park','unpark ID')},cancel:{may:false,why_not:'only the handoff\'s sender or an owner may cancel it',cli:cmd('hof-bob-park','done ID --cancel --reason TEXT')}};
 const done={...base,id:'hof-done',goal:'Finished',state:'done',claimer:'s-d',worker:'codex',dispatched:true,mark:'done'};
-let dash={user:'alice',role:'dev',now,handoff_list:[stopped,running,bobs,budgeted,bobBudget],done:[{...done,title:done.goal}],sessions:[],left:[],waiting:[],claims:[],messages:[],inbox:[],dispatch:true,checkouts:['/srv/alpha'],terminal:false,editor:{local:true,argv:['code','-n']}};
+let dash={user:'alice',role:'dev',now,handoff_list:[stopped,running,bobs,budgeted,bobBudget,parkedT,cloudParked,bobParked],done:[{...done,title:done.goal}],sessions:[],left:[],waiting:[],claims:[],messages:[],inbox:[],dispatch:true,checkouts:['/srv/alpha'],terminal:false,editor:{local:true,argv:['code','-n']}};
 const errors=[],posts=[];let failNext='';
 const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
 const json=(body,status=200)=>({ok:status<300,status,json:async()=>body,text:async()=>JSON.stringify(body)});
@@ -41,6 +51,7 @@ function load(url){return new JSDOM(fs.readFileSync(process.argv[2]||__dirname+'
   if(u.pathname==='/api/action'){const b=JSON.parse(opt.body);posts.push(b);if(failNext){const e=failNext;failNext='';return json({ok:false,error:e},400)}
    if(b.action==='takeover')return json({ok:true,handoff:b.id,won:true,cli:cmd(b.id,'claim ID --takeover'),next:'work in /srv/wt, then finish it: agentd handoff done '+b.id+' --run-check --session s-dash'});
    if(b.action==='budget')return json({ok:true,handoff:b.id,budget:b.budget,resumed:true,cli:cmd(b.id,'budget ID --budget '+b.budget)});
+   if(b.action==='unpark')return json({ok:true,handoff:b.id,unparked:true,cli:cmd(b.id,'unpark ID')});
    if(b.action==='open_editor')return json({ok:true,handoff:b.id,editor:'code',dir:'/srv/wt/hof-run',cli:'code -n /srv/wt/hof-run'});
    return json({ok:true,handoff:b.id})}
   if(u.pathname==='/api/issue'){const ref=u.searchParams.get('ref'),h=[...dash.handoff_list,...dash.done].find(x=>x.id===ref);return json({kind:'handoff',ref,title:h.goal,body:{goal:h.goal},tree:[{...h,focus:true,log:[]}],prs:[]})}
@@ -114,6 +125,36 @@ const tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<6
  await go('#issues/hof-bob-bud');
  assert.equal(btn('budget').getAttribute('aria-disabled'),'true');assert(/sender or an owner may raise/.test(btn('budget').title),'no reason on Raise budget');
  btn('budget').click();await settle();assert(!dialog(),'a disabled Raise budget opened a sheet');assert.equal(posts.length,0);
+ // Unpark (libraos/core#853): a parked task offers it, primary, before Cancel task, which is plain while it is possible.
+ await go('#issues/hof-park');
+ assert.deepEqual(keys(),['unpark','cancel'],'a parked task');assert.equal(btn('unpark').textContent,'Unpark');
+ assert(btn('unpark').classList.contains('primary'),'Unpark is not primary');assert(!btn('cancel').classList.contains('no'),'Cancel task is red while an unpark is possible');
+ assert.equal(btn('unpark').dataset.cli,'agentd handoff unpark hof-park');assert(btn('unpark').title.includes('agentd handoff unpark hof-park'),'Unpark does not show its command');
+ // The button is the step, so it is not listed again as a command, and handoff resume (a server finalization's) is not offered.
+ assert(!doc.querySelector('#issue-detail li[data-need=unpark]'),'Unpark is listed as a command beside its button');
+ assert(!doc.querySelector('#issue-detail li[data-need=resume]'),'a lease park offers handoff resume');
+ // A confirmation with the command; closing it writes nothing; Unpark posts the version shown.
+ btn('unpark').click();await settle();assert(dialog(),'Unpark has no confirmation');assert.equal(dialog().querySelector('.task-cli code').textContent,'agentd handoff unpark hof-park','the sheet lacks the command');
+ assert(/new retry chain/.test(dialog().textContent),'the sheet does not say what follows');
+ foot('Cancel').click();await settle();assert(!dialog());assert.equal(posts.length,0,'closing the unpark sheet wrote something');
+ btn('unpark').click();await settle();foot('Unpark').click();await settle();
+ assert.deepEqual(posts.pop(),{action:'unpark',id:'hof-park',version:7});assert(!dialog(),'the unpark sheet stayed open');
+ assert(/Park cleared: a worker takes it again/.test(doc.getElementById('toast').textContent),'the toast does not say the park was cleared');
+ // The park changed since the page showed it: the refusal stays in the sheet, and nothing is said to have cleared.
+ btn('unpark').click();await settle();failNext='conflict: handoff hof-park changed since it was shown (version 8, shown 7); look again';foot('Unpark').click();await settle();
+ assert(dialog()&&/changed since it was shown/.test(dialog().querySelector('.sheet-error').textContent),'the refusal is not shown');posts.pop();foot('Cancel').click();await settle();
+ // A cloud submit's park: the sheet says to fix the refusal first, and the toast that it is submitted again.
+ await go('#issues/hof-cpark');
+ btn('unpark').click();await settle();assert(/Fix what the refusal names first/.test(dialog().textContent),'the cloud park sheet does not say to fix the refusal');
+ foot('Unpark').click();await settle();assert.deepEqual(posts.pop(),{action:'unpark',id:'hof-cpark',version:3});
+ assert(/submitted to Cloud Workers again/.test(doc.getElementById('toast').textContent),'the cloud toast does not say it is submitted again');
+ // Someone who may not: disabled with the server's reason, and a click writes nothing.
+ await go('#issues/hof-bob-park');
+ assert.equal(btn('unpark').getAttribute('aria-disabled'),'true');assert(/owner or the project's admin may clear a park/.test(btn('unpark').title),'no reason on Unpark');
+ btn('unpark').click();await settle();assert(!dialog(),'a disabled Unpark opened a sheet');assert.equal(posts.length,0,'a disabled Unpark wrote something');
+ assert(btn('cancel').classList.contains('no'),'Cancel task is not red when no unpark is possible');
+ // Called directly (a stale handler), it still asks nothing and writes nothing for someone who may not.
+ w.eval('unparkTask(lastDash.handoff_list.find(x=>x.id==="hof-bob-park"))');await settle();assert(!dialog(),'unparkTask opened a sheet for someone who may not');
  // A dash that may not start a program here (not on loopback): no Open in editor at all.
  dash={...dash,editor:{local:false,why_not:'open in editor works only on a dash on loopback'}};await w.eval('refresh()');await go('#issues/hof-stop');
  assert.deepEqual(keys(),['takeover','cancel'],'Open in editor offered off loopback');
