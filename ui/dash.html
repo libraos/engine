@@ -923,6 +923,11 @@ input[type=checkbox]{appearance:none;width:30px;height:18px;min-width:30px;borde
 @media(min-width:861px) and (max-height:820px){.set-item-sub{display:none}#settings-sections .pitem{padding-top:5px;padding-bottom:5px}}
 @media(max-width:860px){.set-group .tablewrap.phone-rows td[data-label=""],.set-group .tablewrap.phone-rows td[data-label="Detail"]{display:block}.set-group .tablewrap.phone-rows td[data-label=""]:before,.set-group .tablewrap.phone-rows td[data-label="Detail"]:before{content:none}
   #team-host .agent{grid-template-columns:auto minmax(0,1fr);row-gap:2px}#team-host .agent .sub{grid-column:2;white-space:normal}/* Sessions on this host: who and when under the name, which kept it to "anothe…" */}
+/* Settings > Agents > Worker providers (region:providers): a card per worker tool, the three choices one under another, a request whose endpoint changes marked */
+#set-providers{margin-top:20px}#set-providers>h3{margin:0 0 4px}#set-providers>p{margin:4px 0}.prov-cards{margin-top:12px}
+.prov-choices{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.prov-choices>li{border-top:1px solid var(--line);padding-top:8px;min-width:0}.prov-choices>li>p{margin:2px 0 0}
+.prov-choices .set-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.prov-req{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:var(--r-s);min-width:0}.prov-req p{margin:0 0 4px}.prov-req dd{overflow-wrap:anywhere}
+.prov-reconfirm{border-left:3px solid var(--amber);padding-left:8px;margin:4px 0}.prov-lead{margin-bottom:8px}.prov-lead dd{overflow-wrap:anywhere}
 #set-workers p a{display:inline;min-height:0;min-width:0}/* a link inside a sentence stays in it (the touch rule made it a block) */
 /* end:css-settings */
 /* region:css-app-watchdog: agentd app's notice that no watchdog runs (libraos/core#560), under the top bar like the restart note */
@@ -1712,7 +1717,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
 <div id="page-settings" class="page textpage" hidden>
   <div class="set-head" id="set-head"></div>
   <p id="set-error" role="alert" hidden></p><p id="set-status" class="mute" role="status">Loading settings…</p>
-  <section class="runs set-group" id="set-agents" aria-labelledby="set-title"><div id="set-agents-table"></div><div id="set-connect-result" class="set-connect-out" hidden></div><div id="set-agents-body"></div></section>
+  <section class="runs set-group" id="set-agents" aria-labelledby="set-title"><div id="set-agents-table"></div><div id="set-connect-result" class="set-connect-out" hidden></div><div id="set-providers" aria-label="Worker providers" role="region"></div><div id="set-agents-body"></div></section>
   <section class="runs set-group" id="set-models" aria-labelledby="set-title" hidden><div id="set-models-body"></div></section>
   <section class="runs set-group" id="set-workers" aria-labelledby="set-title" hidden><div id="set-workers-body"></div><p class="mute" id="set-dispatch"></p><p class="mute" id="set-triggers" data-owner-only><a href="#triggers">Triggers</a>: what starts a worker on its own (off by default), and templates for it. Owners only.</p></section>
   <section class="runs set-group" id="set-connections" aria-labelledby="set-title" hidden><div id="set-connections-body"></div></section>
@@ -2241,6 +2246,8 @@ function setTheme(v){try{if(v==='light'||v==='dark')localStorage.setItem('dash-t
 // connect operations as the terminal; a setting that widens access shows its value and the
 // terminal command, never a control.
 const SETTINGS={data:null,section:'agents',request:0,identity:'',diagnostics:null,agents:null,agentsRequest:0,loading:false};
+// PROV: Settings > Agents > Worker providers' last provider_status answer (region:providers).
+const PROV={data:null,request:0,error:''};
 const SET_SECTIONS=[
   {id:'agents',group:'Server',title:'Agents',sub:'Claude, Codex, opencode',desc:'Which coding agents this host can start, and whether '+PRODUCT+' is connected to each.'},
   {id:'models',group:'Server',title:'Models and prices',sub:'configured, used, price list',edit:true,desc:'The models each agent and role is set to, the ones runs actually used, and their prices.'},
@@ -2306,7 +2313,7 @@ function workspaceSwitch(w,what){const on=!w.agent_access;return actionSheet({ti
   'workspace-agent:'+w.name,{action:'workspace_agent_access',workspace:w.name,agent_access:on},on?'Agent access on':'Agent access off')}
 function settingsTeamRefresh(){settingsLoad();teamLoadLists();if(SETTINGS.section==='repositories'&&typeof reposLoad==='function')reposLoad()}
 function settingsAccess(){ownerOnlyShow();$('set-access').replaceChildren(el('dl',{},el('dt',{},'Signed in as'),el('dd',{},TOKEN?'Shared token':USER||'Guest'),el('dt',{},'Access'),el('dd',{},ROLE==='owner'?'Owner':ROLE||'Read-only'),el('dt',{},'Change access'),el('dd',{},'Ask an owner to change your role or send a sign-in link.')));
-  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history','workspaces'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
+  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history','workspaces'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();PROV.data=null;PROV.error='';PROV.request++;$('set-providers').replaceChildren();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
 async function settingsAPI(body,query=''){const identity=settingsIdentity(),r=await fetch('/api/settings'+query,{method:body?'POST':'GET',cache:'no-store',headers:{...auth(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let d={};try{d=await r.json()}catch(e){}if(body&&identity!==settingsIdentity())throw new Error('Sign-in changed while saving. Refresh to check the result.');if(!r.ok){const err=new Error(d.error||'Could not read Settings (HTTP '+r.status+').');err.status=r.status;throw err}return d}
 async function settingsLoad(){const seq=++SETTINGS.request,identity=settingsIdentity();SETTINGS.loading=true;$('set-error').hidden=true;$('set-status').textContent='Loading settings…';try{const d=await settingsAPI();if(seq!==SETTINGS.request||identity!==settingsIdentity())return;SETTINGS.data=d;SETTINGS.identity=identity;settingsRender();$('set-status').textContent=''}catch(e){if(seq===SETTINGS.request){SETTINGS.err=errorText(e);$('set-error').textContent=SETTINGS.err;$('set-error').hidden=false;$('set-status').textContent=SETTINGS.data?'Showing the previous settings. Refresh to try again.':'Sign in to view settings.'}}finally{if(seq===SETTINGS.request){SETTINGS.loading=false;SETTINGS.at=Date.now();if(teamUsersShown())teamDraw()}}}
 // settingsShow shows one section, marks it in the panel, and names it in the top bar.
@@ -2362,7 +2369,7 @@ function settingsRender(){const d=SETTINGS.data;if(!d)return;const cfg=d.config|
   $('set-dispatch').textContent='Start workers from the server: '+settingsCfg(cfg,'dash.dispatch',v=>v?'On':'Off')+'. Change from the terminal with '+CLI+' config set dash.dispatch true|false.';
   $('set-connections-body').replaceChildren(el('div',{class:'colhead'},el('h2',{},'Connections')),...(d.server_store?[el('p',{class:'ap-warn',id:'set-server-store'},d.server_store)]:[]),...(d.server_away?[el('p',{class:'mute'},d.server_away)]:[]),settingsPairs([['Synced repos',(cfg['sync.repos']||[]).join(', ')||'None'],['MCP tools',cfg['mcp.tools']||'core'],['MCP origins',(cfg['mcp.allowed_origins']||[]).join(', ')||'None'],['Gateway',gatewayCanSet()?el('span',{class:'set-actions'},cfg['gateway.url']||'Not configured',el('button',{type:'button','data-gateway-setup':'',onclick:()=>gatewaySheet()},cfg['gateway.url']?'Change':'Set up')):cfg['gateway.url']],['Gateway key',cfg['gateway.key_file']==='configured'?'Set':'Not set'],['Runtime',cfg['runtime.url']],['Runtime credential',cfg['runtime.password_file']],['Server address',cfg['dash.base_url']],['Strict users',cfg['users.strict']],['Prompt forwarding',cfg['dash.push_prompts']]]),el('p',{class:'mute'},'Connections and settings that widen access are changed from the terminal.'),settingsSection('Chat roles and tools',settingsTable(['Role','Model','Tools'],(d.chat_roles||[]).map(r=>[r.name,r.model,(r.tools||[]).join(', ')]))));
   $('set-diagnostics-body').replaceChildren(owner?el('p',{class:'mute'},'Open this section to run doctor and read service status.'):settingsOwnerCard('Diagnostics','run '+CLI+' doctor'));
-  settingsTerminal(cfg);settingsApp();settingsAgentsRest(cfg,m,owner);
+  settingsTerminal(cfg);settingsApp();settingsAgentsRest(cfg,m,owner);PROV.data=null;PROV.error='';provRender();
   settingsShow(SETTINGS.section);settingsAccess()}
 function settingsInviteResult(r){if(!teamUsersShown()){toast('Invitation created. Resend from Team > Users to get a new link.',true);return}const box=$('set-invite-once');box.replaceChildren();delete box.dataset.onceTab;box.hidden=!r.link&&!r.temp_password;
   // A new person's invitation comes with a one-time password, shown here once beside
@@ -2431,6 +2438,100 @@ function settingsAgentsRest(cfg,m,owner){const tool=settingsCfg(cfg,'dispatch.de
     el('div',{class:'set-card'},el('h3',{},'Default for new tasks'),settingsPairs([['Agent',{claude:'Claude Code',codex:'Codex',opencode:'opencode'}[tool]||tool]]),el('p',{class:'mute'},'The worker when a task, its offer and its role name none. ',owner?['Change it under ',el('a',{href:'#settings/workers'},'Workers'),'.']:'An owner changes it under Workers.')),
     el('div',{class:'set-card'},el('h3',{},'Settings that widen access'),el('p',{class:'mute'},'The terminal, triggers, a dash address beyond loopback and worker rules are changed from a terminal, never from this page. Each shows its current value and the command.'),settingsWiden(cfg))));
 }
+// region:providers: Settings > Agents > Worker providers (libraos/engine#172), an owner's. Per worker tool
+// the binding the server reports (provider_status: base URL, key file path, whether it can be used and the
+// pending requests), under the issue's three choices. Always use this provider: Bind, which tests the
+// gateway with the key and sets both settings. Ask again if the endpoint changes: a request for any other
+// URL or key file waits here, its row saying what changes, with Approve (sending back the request as it was
+// shown: id, tool, url, shown_key_file) and Cancel. Revoke access: clears both. Each is one POST
+// /api/settings with exactly the documented body. A pasted key is read from its password field only to send
+// it, cleared after every try and never rendered or stored; a key file is a path, and anything else typed
+// there is cleared and refused here, unsent, since it may be the key. Endpoints show as origins. Anyone
+// else sees no control: the server sends worker_providers to an owner only, and refuses the shared token,
+// which names nobody (provider_shared_token), so the page asks for a person's sign-in instead.
+const PROV_NAMES={claude:'Claude Code',codex:'Codex',opencode:'opencode',pi:'Pi'},PROV_SCOPE='every project and repository on this root';
+const PROV_FILE=/^(~\/|\/|[A-Za-z]:[\\/]|\\\\)/,PROV_URL=/^https?:\/\/[^\s/?#@]+(\/[^\s?#]*)?$/i;
+function provName(t){return PROV_NAMES[t]||String(t)}
+function provCan(){return !!USER&&ROLE==='owner'&&SETTINGS.data?.owner===true}
+// provOrigin: scheme://host[:port] of an endpoint, never its path or anything else in it.
+function provOrigin(u){if(!u)return '';try{const x=new URL(String(u));return /^https?:$/.test(x.protocol)?x.protocol+'//'+x.host:'an address that is not http(s)'}catch(e){return 'an address that could not be read'}}
+async function provLoad(){if(!provCan()){provRender();return}const seq=++PROV.request,identity=settingsIdentity();
+  try{const d=await settingsAPI({action:'provider_status'});if(seq!==PROV.request||identity!==settingsIdentity())return;PROV.data=d;PROV.error=''}
+  catch(e){if(seq!==PROV.request||identity!==settingsIdentity())return;PROV.error=errorText(e)}provRender()}
+function provRender(){const box=$('set-providers');if(!box)return;const d=SETTINGS.data;if(!d){box.replaceChildren();return}
+  const head=el('h3',{},'Worker providers');
+  if(!provCan()){box.replaceChildren(head,d.owner===true||settingsOwner()?el('p',{class:'state','data-provider-signin':''},'Only an owner signed in by name binds worker providers. The shared token names nobody, so the server refuses it.'):settingsOwnerCard('Worker providers','bind a worker tool to a gateway'));return}
+  const wp=PROV.data||d.worker_providers;
+  if(!wp||!Array.isArray(wp.tools)){box.replaceChildren(head,PROV.error?el('p',{role:'alert',class:'set-failure'},PROV.error):el('p',{class:'mute','data-provider-none':''},'This server does not report worker providers. At a terminal on this host: ',el('code',{},CLI+' config set dispatch.TOOL_base_url URL --key-file FILE'),'.'));return}
+  const scope=(wp.tools.find(t=>t&&t.applies_to)||{}).applies_to||PROV_SCOPE;
+  box.replaceChildren(head,el('p',{class:'mute','data-provider-scope':''},'The gateway each worker tool sends its model requests to. A binding applies to '+scope+'. A key is never shown: a pasted key goes to a private file on the server, and only its path is kept.'),
+    PROV.error?el('p',{role:'alert',class:'set-failure','data-provider-error':''},PROV.error):null,
+    el('div',{class:'set-cards prov-cards'},...wp.tools.filter(t=>t&&t.tool).map(provCard)))}
+function provStatus(t){const o=provOrigin(t.base_url),broken=!!t.base_url&&(t.usable===false||t.effective==='none for provider gateway');
+  const text=!t.base_url?'Own sign-in · no gateway is bound':broken?'Gateway '+o+' · its key cannot be used'+(t.key_problem?' ('+t.key_problem+')':'')+', so a task that names provider gateway is refused':t.effective==='direct unless provider gateway'?'Own subscription · gateway '+o+' for tasks that name provider gateway':'Gateway · '+o;
+  return el('p',{'data-provider-status':t.tool,'data-effective':t.effective||'',class:broken?'set-failure':null},text)}
+function provWho(r){return r.requester?(r.requester_is_person?r.requester:r.requester+'’s agent session'):'An agent session'}
+// provChange: what approving request r changes, against the binding it was filed beside (current_url).
+function provChange(r){const cur=r.current_url,trim=u=>String(u||'').replace(/\/+$/,'');
+  if(!cur)return {kind:'new',title:'Bind to a new gateway',text:'No gateway is bound now. Approving binds '+provOrigin(r.url)+'.'};
+  if(trim(cur)===trim(r.url))return {kind:'key',title:'The key changes',text:'Same endpoint, '+provOrigin(r.url)+', with '+(r.key_file?'another key file.':'a key you give when approving.')};
+  const a=provOrigin(cur),b=provOrigin(r.url);
+  return {kind:'endpoint',title:'Approve again: the endpoint changes',text:(a===b?'The endpoint changes to another path at '+b:'The endpoint changes from '+a+' to '+b)+'. Workers keep using '+a+' until an owner approves this.'}}
+function provCard(t){const reqs=Array.isArray(t.requests)?t.requests:[],bound=!!t.base_url,o=provOrigin(t.base_url);
+  return el('div',{class:'set-card','data-provider':t.tool},el('h3',{},provName(t.tool)),provStatus(t),
+    settingsPairs([['Endpoint',o||null],['Key file',t.key_file||null]]),
+    el('ul',{class:'prov-choices'},
+      el('li',{'data-provider-choice':'always'},el('b',{},'Always use this provider'),el('p',{class:'mute'},bound?'Workers use '+o+' with no further prompt.':'Bind a gateway, and every worker of this tool uses it with no further prompt.'),
+        el('div',{class:'set-actions'},el('button',{type:'button','data-provider-bind':t.tool,onclick:()=>provBind(t)},bound?'Change gateway…':'Bind a gateway…'))),
+      el('li',{'data-provider-choice':'ask'},el('b',{},'Ask again if the endpoint changes'),el('p',{class:'mute'},'A request for any other endpoint or key file waits here for an owner’s approval. Nothing changes until then.'),
+        ...(reqs.length?reqs.map(r=>provRequest(t,r)):[el('p',{class:'mute','data-provider-noreq':t.tool},'No request is waiting.')])),
+      el('li',{'data-provider-choice':'revoke'},el('b',{},'Revoke access'),el('p',{class:'mute'},bound?'Clears the gateway and its key file together. Workers go back to '+provName(t.tool)+'’s own sign-in.':'Nothing is bound, so there is nothing to revoke.'),
+        bound?el('div',{class:'set-actions'},el('button',{type:'button',class:'danger','data-provider-revoke':t.tool,onclick:()=>provRevoke(t)},'Revoke access…')):null)))}
+function provRequest(t,r){const ch=provChange(r),own=!!r.requester_is_person&&!!r.requester&&r.requester===USER;
+  return el('div',{class:'prov-req','data-provider-request':r.approval,'data-change':ch.kind},
+    el('p',{},el('b',{},ch.title),' · ',provWho(r),' · ',settingsWhen(r.created)),
+    el('p',{class:ch.kind==='endpoint'?'prov-reconfirm':'mute','data-provider-reconfirm':ch.kind==='endpoint'?'':null},ch.text),
+    settingsPairs([['Proposed endpoint',provOrigin(r.url)],['Key file',r.key_file||'None named: paste the key or choose its file when approving']]),
+    own?el('p',{class:'mute','data-provider-own':''},'You filed this request, so another owner approves it. To set it yourself, use Bind.'):null,
+    el('div',{class:'set-actions'},own?null:el('button',{type:'button',class:'primary','data-provider-approve':r.approval,onclick:()=>provApprove(t,r)},'Approve…'),
+      el('button',{type:'button','data-provider-cancel':r.approval,onclick:()=>provCancel(t,r)},'Cancel request…')))}
+// The key fields of Bind and Approve: a password field for a pasted key, or the path of a key file on the server.
+function provKeyFields(hint){return [{name:'key',label:'Key',type:'password',hint},{name:'key_file',label:'Or a key file on the server',hint:'The path of the file holding the key (absolute or starting with ~/, mode 600). Never the key itself.'}]}
+function provKeySetup(api){const k=api.inputs.key;k.setAttribute('autocomplete','off');k.setAttribute('spellcheck','false');for(const a of ['data-lpignore','data-1p-ignore','data-bwignore'])k.setAttribute(a,'true');api.inputs.key_file.setAttribute('spellcheck','false')}
+function provValidate(v,ui,url){
+  if(url&&!PROV_URL.test(v.url))return ['url','Use an address such as https://gateway.example:8443/v1, with no user, password, query or fragment.'];
+  if(v.key&&v.key_file)return ['key_file','Paste a key or choose a key file, not both.'];
+  if(v.key_file&&(!PROV_FILE.test(v.key_file)||v.key_file.length>1024)){ui.inputs.key_file.value='';return ['key_file','Use the path of the file holding the key, absolute or starting with ~/. What was typed may be the key, so it was cleared and not sent.']}
+  return null}
+// provKeyBody: the key part of a Bind or Approve body, from the fields as typed now.
+function provKeyBody(ui){const key=ui.inputs.key.value.trim(),file=ui.inputs.key_file.value.trim();return key?{gateway_key:key}:file?{key_file:file}:{}}
+// provStale: a request answered or replaced since it was shown reads the list again; the sheet keeps the server's message.
+function provStale(e){if(/provider_(changed_since_shown|not_pending)/.test(String(e&&e.message)))provLoad()}
+function provDone(r){const o=provOrigin(r.base_url),n=r.test&&typeof r.test.models==='number'?r.test.models:null;
+  toast(r.changed===false?provName(r.tool)+' is already bound to '+o:provName(r.tool)+' workers now use '+o+(n!==null?' (test passed, '+n+' model'+(n===1?'':'s')+')':''),true)}
+function provBind(t){if(!provCan())return Promise.resolve(null);let ui=null,result=null;
+  return sheet({title:(t.base_url?'Change the gateway for ':'Bind a gateway for ')+provName(t.tool),
+    description:'Always use this provider. '+PRODUCT+' first asks the gateway for its models with this key; only if that passes are the address and the key file set, together. It applies to '+(t.applies_to||PROV_SCOPE)+'.',
+    action:'Test and bind',pending:'Testing…',
+    fields:[{name:'url',label:'Gateway base URL',required:true,hint:'Such as https://gateway.example:8443/v1: https, or plain http only to this machine.'+(t.tool==='claude'?' For Claude Code, an origin with no path.':'')},
+      ...provKeyFields('Shown as dots and never again. Leave both empty only for a gateway that needs no key.')],
+    setup:api=>{ui=api;provKeySetup(api)},validate:v=>provValidate(v,ui,true),
+    onSubmit:async v=>{const k=provKeyBody(ui);try{result=await settingsAPI({action:'provider_bind',tool:t.tool,url:v.url,...k})}finally{ui.inputs.key.value=''}await provLoad()}}).then(v=>{if(v&&result)provDone(result);return v?true:null})}
+function provApprove(t,r){if(!provCan())return Promise.resolve(null);let ui=null,result=null;const ch=provChange(r);
+  return sheet({title:'Approve '+provName(r.tool)+' at '+provOrigin(r.url),
+    description:'Always use this provider once approved. The gateway is tested with the key first; if the test fails, nothing changes and the request stays. It applies to '+(r.applies_to||PROV_SCOPE)+'.',
+    action:'Test and approve',pending:'Testing…',
+    lead:el('div',{class:'prov-lead'},el('p',{class:ch.kind==='endpoint'?'prov-reconfirm':'mute','data-provider-reconfirm':ch.kind==='endpoint'?'':null},ch.text),settingsPairs([['Requested by',provWho(r)],['Endpoint',provOrigin(r.url)],['Key file',r.key_file||'None named']])),
+    fields:provKeyFields(r.key_file?'Leave both empty to use the request’s key file.':'Paste the key, or choose its file below.'),
+    setup:api=>{ui=api;provKeySetup(api)},validate:v=>provValidate(v,ui,false),
+    onSubmit:async()=>{const k=provKeyBody(ui);try{result=await settingsAPI({action:'provider_approve',id:r.approval,tool:r.tool,url:r.url,shown_key_file:r.key_file||'',...k})}catch(e){provStale(e);throw e}finally{ui.inputs.key.value=''}await provLoad()}}).then(v=>{if(v&&result)provDone(result);return v?true:null})}
+function provCancel(t,r){if(!provCan())return Promise.resolve(null);let result=null;
+  return sheet({title:'Cancel the request for '+provName(r.tool),description:'The request to use '+provOrigin(r.url)+' is closed as rejected. '+provName(r.tool)+' keeps its provider as it is.',action:'Cancel request',cancel:'Keep it',danger:true,pending:'Cancelling…',
+    onSubmit:async()=>{try{result=await settingsAPI({action:'provider_cancel',id:r.approval})}catch(e){provStale(e);throw e}await provLoad()}}).then(v=>{if(v&&result)toast('Request cancelled: '+provName(r.tool)+' keeps its provider',true);return v?true:null})}
+function provRevoke(t){if(!provCan())return Promise.resolve(null);let result=null;
+  return sheet({title:'Revoke access for '+provName(t.tool),description:'Clears '+provName(t.tool)+'’s gateway ('+provOrigin(t.base_url)+') and key file together, and removes a key file Settings wrote. Workers then use '+provName(t.tool)+'’s own sign-in, and a task that names provider gateway is refused. It applies to '+(t.applies_to||PROV_SCOPE)+'.',action:'Revoke access',danger:true,pending:'Revoking…',
+    onSubmit:async()=>{result=await settingsAPI({action:'provider_revoke',tool:t.tool});await provLoad()}}).then(v=>{if(v&&result)toast('Access revoked: '+provName(t.tool)+' workers use their own sign-in',true);return v?true:null})}
+// end:providers
 function settingsTerminal(cfg){$('set-terminal-body').replaceChildren(
   settingsPairs([['Terminal in the server',settingsCfg(cfg,'dash.terminal',v=>v?'On: owners get a shell on a task, on loopback only':'Off (the default)')],['Beyond loopback',settingsCfg(cfg,'dash.terminal_remote',v=>v?'On: a server listening beyond loopback (--public) also offers it':'Off')]]),
   el('p',{class:'mute'},'This widens access, so it is never changed from this page. To change it, set ',el('code',{},'terminal = true'),' (and only if you must, ',el('code',{},'terminal_remote = true'),') under [dash] in config.toml, then restart the server. ',el('code',{},CLI+' doctor'),' shows it as dash-terminal.'))}
