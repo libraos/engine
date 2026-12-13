@@ -61,6 +61,13 @@ the task's page, Overview's Running table). A server that sends no presence show
 node it has no presence for is named without one. `testdata/dash_presence_dots.cjs` and
 `testdata/dash_presence_hosts.cjs` check this.
 
+Triggers (libraos/engine#175, `trigDirs`, `trigDirsView`, `trigCheckoutLines`): `[triggers.dirs]` may list several
+checkouts for one repository, and triage picks among them. Settings shows each listed checkout on its own line, and each
+issue run's Triage cell names the chosen checkout (`checkout`, with `checkout_also` and `checkout_then`), why
+(`checkout_why`) and a choice parked for a person (`checkout_problem`). A chosen path the repository does not list is
+marked as not listed. A server that sends one path per repository renders as before. `testdata/dash_triggers_checkout.cjs`
+checks this on the team page and in the app.
+
 `npm test` runs the tests side by side, each in its own process (`DASH_UI_JOBS` at once, default up to 8). Each test also runs alone, on `dash.html` beside `testdata/`: `node testdata/dash_home.cjs`.
 
 `testdata/` holds the tests: `dash_ui`, `dash_openpr` and `dash_chat` read the

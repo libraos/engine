@@ -870,7 +870,7 @@ input[type=checkbox]{appearance:none;width:30px;height:18px;min-width:30px;borde
 .trig-card{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0}.trig-card>*{min-width:0}.trig-card h3,.trig-card p{margin:0}
 .trig-state{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}.trig-dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}.trig-dot.on{background:var(--green,var(--fg))}.trig-dot.bad{background:var(--red)}
 /* An issue run's triage, a line a part; the outcome labels and the held-back list, wrapping (libraos/core#1078). Shared with the app's Triggers page. */
-.trig-triage,.trig-labels{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.trig-triage code,.trig-labels code{overflow-wrap:anywhere}
+.trig-triage,.trig-labels{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.trig-dir{padding-left:12px}.trig-triage code,.trig-labels code{overflow-wrap:anywhere}
 .trig-held ul{margin:0;padding-left:18px;display:grid;gap:4px}.trig-held li{overflow-wrap:anywhere}.trig-held p{margin:0}
 .trig-cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.trig-col{display:grid;gap:12px;min-width:0}.trig-col>h3{margin:4px 0 0}
 .trig-kind{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.trig-small{font-size:var(--fs-s);color:var(--mute)}
@@ -6909,7 +6909,7 @@ function trigOutcomeList(st){const m=st.outcome_labels;if(!m||typeof m!=='object
 function trigIssuePairs(st){const p=[],per=trigNum(st.max_per_author),ol=trigOutcomeList(st);
   if(st.issues==='new'||st.issues==='label')p.push(['Which issues',st.issues==='new'?'Every new issue, by anyone':'Labelled by a listed person']);
   if(st.issues==='new'&&per)p.push(['Most a day per author',String(per)]);
-  if(typeof st.triage==='boolean')p.push(['Triage first',st.triage?'On: a triage agent decides before a fix starts':'Off: one worker triages and fixes']);
+  if(typeof st.triage==='boolean')p.push(['Triage first',st.triage?'On: a triage agent decides before a fix starts':trigManyDirs(st)?'Off: one worker triages and fixes, except in a repository with several checkouts, always triaged first':'Off: one worker triages and fixes']);
   if(Array.isArray(st.labelers))p.push(['Trusted labelers',st.labelers.length?st.labelers.join(', '):'None set: an author’s label counts']);
   if(ol)p.push(['Outcome labels',ol]);
   if(typeof st.comment==='boolean')p.push(['Comment on the issue',st.comment?'On: the verdict and its reason':'Off']);
@@ -6926,6 +6926,28 @@ function trigBacklogPairs(st){const b=st&&st.backlog;if(!b||typeof b!=='object'|
   return [['Nightly backlog',el('div',{class:'trig-labels','data-trig':'backlog'},
     el('div',{'data-backlog':'pace'},'Up to '+max+' issues from '+b.at+' '+b.timezone+', spread over '+b.spread),
     el('div',{'data-backlog':'fired'},...run),el('div',{'data-backlog':'next'},'Next due: ',due))]]}
+// trigDirs: [triggers.dirs] as repository -> the checkouts listed for it (libraos/engine#175). A value is one path
+// (as every server sent before) or a list of them; anything that is not a path string is left out.
+function trigDirs(st){const out={},m=st&&st.dirs;if(!m||typeof m!=='object'||Array.isArray(m))return out;
+  for(const[r,v]of Object.entries(m)){const l=(Array.isArray(v)?v:[v]).filter(x=>typeof x==='string'&&x);if(l.length)out[r]=l}return out}
+function trigManyDirs(st){return Object.values(trigDirs(st)).some(l=>l.length>1)}
+// trigDirsView: the Checkouts setting, one line per repository. With several checkouts listed each is its own
+// line, and the page says triage picks among them for every issue there.
+function trigDirsView(st){const e=Object.entries(trigDirs(st));if(!e.length)return '';
+  return el('div',{class:'trig-labels','data-trig':'dirs'},e.map(([r,l])=>l.length===1?el('div',{'data-dirs':r},r+': ',el('code',{},l[0])):
+    el('div',{'data-dirs':r,'data-dirs-many':''},r+': ',l.length+' checkouts, triage picks among them for each issue',l.map(x=>el('div',{class:'trig-dir'},el('code',{},x))))))}
+// trigCheckoutLines: where an issue run's fix works and why (libraos/engine#175): the checkout triage chose (the
+// fix worker's --cwd), any further ones the same worker spans (checkout_also), a later task's checkout that waits
+// for the first (checkout_then), triage's reason, and a choice parked for a person with its reason. A path the
+// repository's listed checkouts do not include is marked, never shown as if it were one. Paths and reasons are text.
+function trigCheckoutLines(o,st){const out=[],str=v=>typeof v==='string'&&v?v:'',list=v=>(Array.isArray(v)?v:[]).filter(x=>typeof x==='string'&&x);
+  const listed=trigDirs(st)[o.repo]||null,odd=x=>listed&&!listed.includes(x),path=x=>el('code',{class:odd(x)?'trig-problem':null,'data-unlisted':odd(x)?'':null},x);
+  const cwd=str(o.checkout),also=list(o.checkout_also),then=str(o.checkout_then),paths=[cwd,...also,then].filter(Boolean);
+  if(cwd)out.push(el('span',{'data-triage':'checkout'},'Checkout ',path(cwd),also.length?[' with ',also.map((x,i)=>[i?', ':'',path(x)])]:null,then?[', then ',path(then),' after it']:null));
+  if(paths.some(odd))out.push(el('span',{'data-triage':'checkout-unlisted',class:'trig-problem'},'Not a listed checkout of '+o.repo));
+  if(str(o.checkout_why))out.push(el('span',{'data-triage':'checkout-why',class:'mute'},'Why: '+o.checkout_why));
+  if(str(o.checkout_problem))out.push(el('span',{'data-triage':'checkout-problem',class:'trig-problem'},'Checkout not chosen, parked for a person: '+o.checkout_problem));
+  return out}
 // trigTriage: an issue run's triage, a line each: the verdict (a duplicate links the issue it repeats), the
 // confidence, the label it puts on the issue, then the fix task, or that a low-confidence fix waits for a
 // person's label. '' for a PR run or a server that sends none of it.
@@ -6939,13 +6961,14 @@ function trigTriage(o,st,task){if(o.kind==='pr')return '';const v=o.triage||'',o
   const os=o.outcome_state&&typeof o.outcome_state==='object'&&typeof o.outcome_state.state==='string'?o.outcome_state:null,osLabel=os&&typeof os.label==='string'&&os.label?os.label:label;
   if(os&&osLabel)out.push(...trigOutcomeLine(os,osLabel));
   else if(label)out.push(el('span',{'data-triage':'label'},'Label ',el('code',{},label)));
+  out.push(...trigCheckoutLines(o,st||{}));
   if(o.fix_handoff)out.push(el('span',{'data-triage':'fix'},'Fix task ',task(o.fix_handoff)));
   else if(proposed)out.push(el('span',{'data-triage':'waiting'},'Waiting for a person’s label'));
   if(o.approved_by&&!proposed)out.push(el('span',{'data-triage':'approved',class:'mute'},'Approved by '+o.approved_by));
   if(o.fix_error)out.push(el('span',{'data-triage':'fix-error',class:'trig-problem'},'Fix not started: '+o.fix_error));
   return out.length?el('span',{class:'trig-triage'},out):''}
 // trigHasTriage: whether the server sends triage on its runs at all, so an older one gets no Triage column.
-function trigHasTriage(offers){return offers.some(o=>o&&['phase','triage','fix_state','fix_handoff'].some(k=>k in o))}
+function trigHasTriage(offers){return offers.some(o=>o&&['phase','triage','fix_state','fix_handoff','checkout','checkout_problem'].some(k=>k in o))}
 // trigHeldList: the issues held back (over a cap, or not for a worker), each with its reason; a short list.
 function trigHeldList(st){const h=(Array.isArray(st.held)?st.held:[]).filter(x=>x&&x.repo&&x.number);if(!h.length)return null;const max=5,more=h.length-max;
   return el('div',{class:'trig-held','data-trig':'held-list'},el('p',{class:'trig-small'},'Each waits for '+(typeof h[0].waits_for==='string'&&h[0].waits_for?h[0].waits_for:'a listed person adding the label')+'.'),
@@ -7011,7 +7034,7 @@ function trigRenderOwn(d){$('trig-meta').textContent='Your devices';$('trig-meta
     el('p',{class:'trig-small','data-trig':'own-scope'},'What the triggers on your own devices processed. An owner sees every device, and this server’s own triggers.'),
     el('div',{class:'trig-card'},trigHosts(d,'trig-problem',true))));
   lockState()}
-function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRenderOwn(d);return}const st=d.status||{},on=st.enabled===true,dirs=Object.entries(st.dirs||{});
+function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRenderOwn(d);return}const st=d.status||{},on=st.enabled===true;
   // where (a team server's): the chip, badge and lead say where triggers run, this server's own config one line under it.
   const wh=trigWhere(d),whHead=wh&&trigWhereHead(wh),hostsShown=trigHostsShown(d),active=trigWhereActive(wh,on);
   $('trig-meta').textContent=(wh?trigWhereChip(wh,on):on?'On':'Off')+' · owners only';$('trig-meta').dataset.on=String(active);$('trig-intro').hidden=false;trigBadge(active);
@@ -7035,7 +7058,7 @@ function trigRender(){const d=TRIG.data;if(!d)return;if(d.scope==='own'){trigRen
   const edit=canEdit?el('div',{class:'trig-actions'},el('button',{type:'button','data-write':'','data-trig-action':'edit-issues','data-disabled-reason':editWhy||null,onclick:()=>trigIssueEdit()},'Edit issue settings'),editWhy?el('span',{class:'trig-small','data-edit-why':''},editWhy):null):null;
   const setTitle=hostsShown?'This server’s settings':'Settings now';
   const settings=el('section',{class:'trig-col','data-trig':'settings','aria-label':setTitle},el('h3',{},setTitle),hostsShown?el('p',{class:'trig-small','data-trig':'own-note'},'[triggers] in this server’s config.toml. Each joined host has its own, under Hosts.'):null,el('div',{class:'trig-card'},settingsPairs([['Repositories',trigList(st.repos)],['Authors',trigList(st.authors)],['Issue label',st.label||'Not set: issues start nothing'],...trigIssuePairs(st),['Budget',st.budget],['Most a day',st.max_per_day],...trigBacklogPairs(st),
-    ['Checkouts',dirs.length?dirs.map(([r,p])=>el('div',{},r+': ',el('code',{},p))):''],...(trigList(st.not_in_sync_repos)?[['Not in [sync] repos',trigList(st.not_in_sync_repos)]]:[]),...(trigList(st.no_check_repos)?[['No check',el('div',{'data-trig':'no-check'},trigList(st.no_check_repos),st.no_check_note?el('div',{class:'trig-small'},st.no_check_note):null)]]:[])]),edit));
+    ['Checkouts',trigDirsView(st)],...(trigList(st.not_in_sync_repos)?[['Not in [sync] repos',trigList(st.not_in_sync_repos)]]:[]),...(trigList(st.no_check_repos)?[['No check',el('div',{'data-trig':'no-check'},trigList(st.no_check_repos),st.no_check_note?el('div',{class:'trig-small'},st.no_check_note):null)]]:[])]),edit));
   const heldList=trigHeldList(st),held=heldList?el('section',{class:'trig-col','data-trig':'held','aria-label':'Held back'},el('h3',{},'Held back'),el('div',{class:'trig-card'},heldList)):null;
   const repo=el('input',{type:'text',id:'trig-repo',value:d.repo||'',placeholder:'OWNER/NAME',autocomplete:'off'}),author=el('input',{type:'text',id:'trig-author',value:d.author||'',placeholder:'GitHub login',autocomplete:'off'});
   const fill=el('form',{class:'trig-fill',onsubmit:e=>{e.preventDefault();TRIG.repo=repo.value.trim();TRIG.author=author.value.trim();trigLoad()}},el('label',{for:'trig-repo'},'Repository',repo),el('label',{for:'trig-author'},'Author whose PRs and issues fire',author),el('button',{type:'submit'},'Fill in'));
