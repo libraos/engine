@@ -7040,7 +7040,9 @@ function trigTriage(o,st,task){if(o.kind==='pr')return '';const v=o.triage||'',o
   const os=o.outcome_state&&typeof o.outcome_state==='object'&&typeof o.outcome_state.state==='string'?o.outcome_state:null,osLabel=os&&typeof os.label==='string'&&os.label?os.label:label;
   if(os&&osLabel)out.push(...trigOutcomeLine(os,osLabel));
   else if(label)out.push(el('span',{'data-triage':'label'},'Label ',el('code',{},label)));
-  if(o.fix_handoff)out.push(el('span',{'data-triage':'fix'},'Fix task ',task(o.fix_handoff)));
+  // A repository with several checkouts: the one(s) the fix runs in, and why (the triage's reason).
+  if(Array.isArray(o.checkouts)&&(o.checkout||o.checkout_reason))out.push(el('span',{'data-triage':'checkout'},'Checkout ',o.checkout?el('code',{},String(o.checkout)):'not chosen',o.checkout_also?[o.checkout_shape==='sequence'?', then ':' and ',el('code',{},String(o.checkout_also))]:null,o.checkout_reason?': '+o.checkout_reason:''));
+  if(o.fix_handoff)out.push(el('span',{'data-triage':'fix'},'Fix task ',task(o.fix_handoff),o.fix_next_handoff?[', then ',task(o.fix_next_handoff)]:null));
   else if(proposed)out.push(el('span',{'data-triage':'waiting'},'Waiting for a person’s label'));
   if(o.approved_by&&!proposed)out.push(el('span',{'data-triage':'approved',class:'mute'},'Approved by '+o.approved_by));
   if(o.fix_error)out.push(el('span',{'data-triage':'fix-error',class:'trig-problem'},'Fix not started: '+o.fix_error));
