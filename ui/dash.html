@@ -1422,6 +1422,8 @@ select.appnt-input{height:34px;padding-right:28px}
 .app-psec code,.app-cli{font:11px/16px var(--o-mono);color:var(--o-mfg);overflow-wrap:anywhere}.app-cli{display:block;margin-top:4px}
 .app-psec [data-k="approval-chat"]{overflow-wrap:anywhere}
 .app-blocked{margin:0 0 6px;padding-left:16px}.app-blocked li{overflow-wrap:anywhere}
+.app-rfh{margin:10px 0 4px;font-size:12px;font-weight:600}.app-rfiles{margin:0;padding-left:16px}.app-rfiles li{margin-bottom:4px;overflow-wrap:anywhere}.app-rfiles code{font:11px/16px var(--o-mono);color:var(--o-mfg);overflow-wrap:anywhere}
+.app-verdict[data-outcome="succeeded"]{color:var(--o-ok);background:color-mix(in srgb,var(--o-ok) 12%,transparent)}.app-verdict[data-outcome="check_failed"],.app-verdict[data-outcome="timed_out"],.app-verdict[data-outcome="budget_exceeded"],.app-verdict[data-outcome="refused"]{color:var(--o-red);background:color-mix(in srgb,var(--o-red) 10%,transparent)}
 .app-meter{height:6px;margin:6px 0 4px;border-radius:3px;background:var(--o-muted);overflow:hidden}.app-meter>i{display:block;height:100%;background:var(--o-ok)}
 .app-psec[data-warn] .app-meter>i{background:var(--o-warn)}.app-psec[data-over] .app-meter>i{background:var(--o-red)}
 .app-bwarn{margin:6px 0 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--o-warn) 14%,transparent);color:var(--o-fg);line-height:16px}
@@ -8530,6 +8532,26 @@ function awDelivery(dl,rem){dl=dl||{};
   if(rem&&!/^(failed|not_delivered|false_accept)$/.test(dl.outcome||''))return {...dl,outcome:'incomplete',label:AW_OUTCOME.incomplete,reason:'Work remains: '+rem};
   return {...dl,outcome:dl.outcome||'',label:AW_OUTCOME[dl.outcome]||word(dl.outcome),reason:dl.reason||''}}
 // end:remaining
+// region:runner (libraos/engine#176): a task runner task, started with `new` for an application that embeds
+// the engine, in a folder the engine made from the application's input folder, with no git, delivery or helper
+// workers. GET /api/taskdetail sends its attempt evidence as `runner`: attempt (number), final_state (one of
+// RUNNER_STATES, or absent while it runs), code (the fixed code of a refusal), network ('off' or the allowlist),
+// inputs and outputs ([{path, sha256, size}]). Details shows it in place of Delivery, which such a task never
+// has. Every value is the server's and goes in as text; a final state outside the fixed set reads Other.
+const runnerBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const RUNNER_STATES={succeeded:'Succeeded',failed:'Failed',check_failed:'Check failed',timed_out:'Timed out',budget_exceeded:'Budget used up',cancelled:'Cancelled',refused:'Refused'};
+function runnerFiles(title,key,files){files=Array.isArray(files)?files:[];
+  return [el('h5',{class:'app-rfh'},title+' ('+files.length+')'),files.length?el('ul',{class:'app-rfiles','data-k':key},files.map(f=>{f=f||{};const size=Number(f.size);
+    return el('li',{'data-k':key+'-file'},el('span',{'data-k':'path'},String(f.path||'')),Number.isFinite(size)&&f.size!=null?' · '+runnerBytes(size):'',el('br'),el('code',{'data-k':'sha256',title:'sha256'},String(f.sha256||'')))})):el('p',{class:'app-note','data-k':key+'-none'},'None.')]}
+function runnerSection(r,h4){if(!r||typeof r!=='object')return null;
+  const fin=r.final_state?(Object.hasOwn(RUNNER_STATES,r.final_state)?RUNNER_STATES[r.final_state]:'Other'):'Running',
+    net=Array.isArray(r.network)?(r.network.length?r.network.map(String).join(', '):'Off'):r.network==null||r.network==='off'?'Off':String(r.network),
+    attempt=Number(r.attempt)>0?String(Math.floor(Number(r.attempt))):'',dt=(k,v,key)=>v===''||v==null?[]:[el('dt',{},k),el('dd',{'data-k':key},v)];
+  return el('section',{class:'app-psec','data-sec':'runner'},h4('Task runner'),
+    el('span',{class:'app-verdict','data-k':'runner-state','data-outcome':r.final_state?(Object.hasOwn(RUNNER_STATES,r.final_state)?r.final_state:'other'):'running'},fin),
+    el('dl',{style:'margin-top:6px'},...dt('Attempt',attempt,'runner-attempt'),...dt('Code',r.code?el('code',{},String(r.code)):'','runner-code'),...dt('Network',net,'runner-network')),
+    ...runnerFiles('Inputs','runner-inputs',r.inputs),...runnerFiles('Outputs','runner-outputs',r.outputs))}
+// end:runner
 function awDetails(hid,load){const box=awSec('details');
   const draw=c=>{if(AW.hid!==hid)return;const d=c&&c.data;if(c&&c.error&&!d){box.replaceChildren(el('div',{class:'app-empty'},'The details could not be read: '+c.error));return}
     if(!d){box.replaceChildren(el('div',{class:'app-empty'},'Loading the details…'));return}
@@ -8563,7 +8585,9 @@ function awDetails(hid,load){const box=awSec('details');
         return el('li',{'data-k':'blocked-host','data-reason':b.reason||null},el('code',{},String(b.host||'')),' · ',reason,' · ',requests+(requests===1?' request':' requests'))})),
       d.blocked_connections_hint?el('p',{class:'app-note','data-k':'blocked-hint'},d.blocked_connections_hint):null):null;
     const gate=reviewGateSection(hid,d,true,AW.ro,()=>awDetailLoad(hid).then(draw));
-    box.replaceChildren(agent,budget,delivery,gate,stale,blocked,...approvalDetailSections(d,true))};
+    // A task runner task (libraos/engine#176) has no delivery: its attempt evidence stands where Delivery would.
+    const runner=runnerSection(d.runner,h4);
+    box.replaceChildren(agent,budget,runner||delivery,gate,stale,blocked,...approvalDetailSections(d,true))};
   draw(AW_DET[hid]);awDetailLoad(hid).then(draw)}
 // end:app-workspace
 // region:app-panel: agentd app's embedded panel at /panel (libraos/core#693), for a browser

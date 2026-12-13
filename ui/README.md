@@ -60,6 +60,14 @@ Ready to merge. In Chat, a finished worker's card adds work remaining and its Re
 what remains as the next step, keeps the check and never says to review and merge (`chatRemaining`, `chatResultStatus`).
 `testdata/dash_appresult.cjs`, `testdata/dash_foreman_inbox.cjs` and `testdata/dash_dom.cjs` check this.
 
+A task runner task (libraos/engine#176, region:runner: `runnerSection`), run for an application that embeds
+LibraOS Engine in a folder the engine made from its input folder, has no delivery. When `GET /api/taskdetail`
+sends its attempt evidence as `runner` (`attempt`, `final_state`, `code`, `network`, `inputs` and `outputs` with
+`path`, `sha256` and `size`), the task's Details shows a Task runner section in place of Delivery: the final
+state from a fixed set (`RUNNER_STATES`; any other reads Other, none yet reads Running), the attempt, a refusal's
+code, the network (Off or the allowlist), and each input and output file with its full sha256, all as text.
+`testdata/dash_appworkspace.cjs` checks this.
+
 Presence (libraos/core#1567, `presenceMark`, `hostMark`) is drawn only from the fields the server
 sends: `presence`, `presence_label`, `online`, `last_seen`, `last_sync`, `presence_why` on each
 device, node card, `/api/team` member and `mirror_hosts` entry (`device`, `mirrored`), and
