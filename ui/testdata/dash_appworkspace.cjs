@@ -115,6 +115,28 @@ const shown=n=>{for(let x=n;x&&x!==doc;x=x.parentElement)if(x.hidden)return fals
  detailOver.blocked_connections=[];w.awDetails('hof-w1',true);await settle();
  assert(!q('[data-sec="blocked"],[data-k="blocked-hint"]',dt),'blocked connections with an empty list');
  assert.equal(dt.childNodes.length,dt.children.length,'stray text outside Details sections');
+ // engine#176: a task runner task's attempt evidence stands where Delivery would; every value is text.
+ assert(q('[data-sec="delivery"]',dt)&&!q('[data-sec="runner"]',dt),'a runner section on an ordinary task');
+ const sha='9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',sha2='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+ detailOver={runner:{attempt:1,final_state:'check_failed',network:['api.example.com',evil],
+  inputs:[{path:'brief/'+evil+'.pdf',sha256:sha,size:2048},{path:'notes.txt',sha256:sha2,size:0}],outputs:[{path:'summary.md',sha256:sha,size:3*1048576}]}};
+ w.awDetails('hof-w1',true);await settle();const rsec=q('[data-sec="runner"]',dt);assert(rsec,'no Task runner section');
+ assert(!q('[data-sec="delivery"]',dt),'a runner task shows Delivery');assert.equal(q('h4',rsec).textContent,'Task runner');
+ assert.equal(q('[data-k="runner-state"]',rsec).textContent,'Check failed');assert.equal(q('[data-k="runner-state"]',rsec).dataset.outcome,'check_failed');
+ assert.equal(q('[data-k="runner-attempt"]',rsec).textContent,'1');assert.equal(q('[data-k="runner-network"]',rsec).textContent,'api.example.com, '+evil);
+ assert.deepEqual(qa('[data-k="runner-inputs-file"]',rsec).map(r=>[q('[data-k="path"]',r).textContent,q('[data-k="sha256"]',r).textContent,r.textContent]),
+  [['brief/'+evil+'.pdf',sha,'brief/'+evil+'.pdf · 2.0 KB'+sha],['notes.txt',sha2,'notes.txt · 0 B'+sha2]]);
+ assert.deepEqual(qa('[data-k="runner-outputs-file"]',rsec).map(r=>r.textContent),['summary.md · 3.0 MB'+sha]);
+ assert(!q('img',rsec),'a runner value went in as HTML');assert(!q('[data-k="runner-code"]',rsec),'a code with none');
+ assert.equal(dt.childNodes.length,dt.children.length,'stray text outside Details sections');
+ // A refusal names its fixed code; network off reads Off; no outputs reads None; a state outside the set reads Other.
+ detailOver.runner={attempt:2,final_state:'refused',code:'runner_unconfined_tool',network:'off',inputs:[],outputs:[]};w.awDetails('hof-w1',true);await settle();
+ const rs2=q('[data-sec="runner"]',dt);assert.equal(q('[data-k="runner-state"]',rs2).textContent,'Refused');assert.equal(q('[data-k="runner-code"]',rs2).textContent,'runner_unconfined_tool');
+ assert.equal(q('[data-k="runner-network"]',rs2).textContent,'Off');assert.equal(q('[data-k="runner-attempt"]',rs2).textContent,'2');
+ assert(q('[data-k="runner-inputs-none"]',rs2)&&q('[data-k="runner-outputs-none"]',rs2),'no None for empty file lists');
+ detailOver.runner={attempt:1,final_state:'constructor'};w.awDetails('hof-w1',true);await settle();
+ assert.equal(q('[data-k="runner-state"]',dt).textContent,'Other');assert.equal(q('[data-k="runner-state"]',dt).dataset.outcome,'other');
+ detailOver.runner={attempt:1};w.awDetails('hof-w1',true);await settle();assert.equal(q('[data-k="runner-state"]',dt).textContent,'Running');
  detailOver={};
  // Another person's task: read only. Session, Log and diffs; no terminal, message box, actions or push.
  doc.dispatchEvent(new w.CustomEvent('app-task',{detail:{id:'hof-w2',mine:false,readOnly:true}}));await settle();
