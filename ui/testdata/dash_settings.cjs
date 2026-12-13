@@ -72,7 +72,7 @@ const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',
  await go('#settings/nope');assert(!doc.getElementById('page-notfound').hidden,'unknown section was not refused');
  await go('#settings/models/more');assert(!doc.getElementById('page-notfound').hidden);
  // Every setting the tabs had is under one section.
- const under={workers:['Max workers','Default tool','Default budget','Codex network','Start workers from the server','Triggers','Worker rules'],models:['Configured','Actually used','Model prices','claude-test'],
+ const under={workers:['Max workers','Default tool','Default budget','Codex network','Approvals answered for you','Start workers from the server','Triggers','Worker rules'],models:['Configured','Actually used','Model prices','claude-test'],
   connections:['Synced repos','acme/one','MCP tools','MCP origins','Gateway','Runtime','Server address','Strict users','Prompt forwarding','Chat roles and tools'],
   personal:['Theme','Keyboard shortcuts','Sign-in','Notifications','Your email address','Gmail','Telegram'],
   history:['dispatch.max_workers'],terminal:['Terminal in the server','Off (the default)','terminal = true','config.toml'],app:['Add to Home Screen']};
@@ -156,7 +156,7 @@ const teamDrawn={repositories:1,roles:1,sessions:1},links={triggers:'#triggers',
  assert.deepEqual([...doc.querySelectorAll('#settings-sections .set-item-tag')].map(n=>n.closest('a').dataset.section),['diagnostics','history'],'owner-only sections are not marked');
  // A withheld value reads "Owners see this", never a default that looks real; an owner-only link is text.
  await go('#settings/workers');const wv=Object.fromEntries([...doc.querySelectorAll('#set-workers-body tbody tr')].map(r=>[r.children[0].textContent,r.children[1].textContent]));
- assert.deepEqual(wv,{'Max workers':'Owners see this','Default tool':'codex','Default budget':'Owners see this','Codex network':'Owners see this'});assert(text('set-dispatch').includes('Owners see this'),'Start workers reads a default');
+ assert.deepEqual(wv,{'Max workers':'Owners see this','Default tool':'codex','Default budget':'Owners see this','Codex network':'Owners see this','Approvals answered for you':'Owners see this'});assert(![...doc.querySelectorAll('#set-workers-body button')].some(b=>/Turn (on|off)/.test(b.textContent)),'a non-owner can turn approvals in yolo on or off');assert(text('set-dispatch').includes('Owners see this'),'Start workers reads a default');
  await go('#settings/agents');const widen=Object.fromEntries([...doc.querySelectorAll('#set-agents-body tbody tr')].map(r=>[r.children[0].textContent,r.children[1].textContent]));
  for(const k of ['Terminal in the server','Start workers from the server','Server address','Prompt forwarding','Strict users'])assert.equal(widen[k],'Owners see this',k);
  assert(!doc.querySelector('#set-agents-body a[href="#settings/terminal"]'),'a non-owner has a link to the terminal');

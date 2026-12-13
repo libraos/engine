@@ -25,7 +25,7 @@ const agents={checked_at:now,agents:[
 const tick=()=>new Promise(r=>setTimeout(r,25)),settle=async()=>{for(let i=0;i<6;i++)await tick()};
 // o.owner (default true), o.settings (status of GET /api/settings), o.connect (status of the connect action: 404 as the app serves it today),
 // o.logout (its status), o.version (the snapshot's), o.os.
-async function boot(o={}){const errors=[],vc=new VirtualConsole(),clip=[],calls=[],posts=[];const st={settings:o.settings||200,connect:o.connect||404,logout:o.logout||200};
+async function boot(o={}){const errors=[],vc=new VirtualConsole(),clip=[],calls=[],posts=[];const st={settings:o.settings||200,connect:o.connect||404,logout:o.logout||200,yolo:o.yolo||{mode:'yolo',on:true,applies:true,default:true,person:'alice'},yoloPosts:[]};
   vc.on('jsdomError',e=>{if(!/Could not parse CSS|Not implemented:.*(scroll|navigation)/.test(e.message))errors.push(e.message)});
   const dom=new JSDOM(html,{url:'http://127.0.0.1:21470/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
     w.localStorage.setItem('dash-token','fixture');w.localStorage.setItem('dash-theme',theme);
@@ -41,10 +41,11 @@ async function boot(o={}){const errors=[],vc=new VirtualConsole(),clip=[],calls=
       else if(u.pathname==='/api/onboarding')body={user:'alice',state:obState,facts:{...obFacts,os:o.os||'linux'}};
       else if(u.pathname==='/api/logout'){status=st.logout;body=status<400?{}:{error:'nope'}}
       else if(u.pathname==='/api/settings'){
-        if(method==='POST'){const b=JSON.parse(init.body);status=st.connect;body=status===404?null:{tool:b.tool,dry_run:b.dry_run,ok:true,exit:0,output:[b.dry_run?'would add the MCP server '+evil:'added the MCP server'],backups:b.dry_run?[]:['/home/x/.claude.json.bak']};
+        if(method==='POST'&&JSON.parse(init.body).action==='approval_mode'){const b=JSON.parse(init.body);st.yoloPosts.push(b.value);st.yolo=b.value==='yolo'?{mode:'yolo',on:true,applies:true,default:false,person:'alice'}:{mode:'off',on:false};body={value:b.value}}
+        else if(method==='POST'){const b=JSON.parse(init.body);status=st.connect;body=status===404?null:{tool:b.tool,dry_run:b.dry_run,ok:true,exit:0,output:[b.dry_run?'would add the MCP server '+evil:'added the MCP server'],backups:b.dry_run?[]:['/home/x/.claude.json.bak']};
           if(status===404)return {ok:false,status:404,json:async()=>{throw new SyntaxError('404 page not found')},text:async()=>'404 page not found'}}
         else if(u.search==='?agents=1'){if(o.owner===false){status=403;body={error:'Agents require an owner'}}else body=agents}
-        else{status=st.settings;body=status<400?{owner:o.owner!==false,config:{'dispatch.claude_model':'claude-opus-5-5'}}:{error:'Settings are down'}}}
+        else{status=st.settings;body=status<400?{owner:o.owner!==false,config:o.owner===false?{'dispatch.claude_model':'claude-opus-5-5'}:{'dispatch.claude_model':'claude-opus-5-5','approval.yolo':st.yolo}}:{error:'Settings are down'}}}
       return {ok:status<400,status,json:async()=>JSON.parse(JSON.stringify(body)),text:async()=>JSON.stringify(body)}}}});
   const w=dom.window,doc=w.document;await settle();assert(!errors.length,errors.join('\n'));assert(doc.body.classList.contains('app-mode'),'app mode is off');
   const t={w,doc,clip,calls,posts,errors,st,$:id=>doc.getElementById(id),q:(s,n)=>(n||doc).querySelector(s),qa:(s,n)=>[...(n||doc).querySelectorAll(s)],
@@ -119,6 +120,15 @@ async function boot(o={}){const errors=[],vc=new VirtualConsole(),clip=[],calls=
  t=await boot({owner:false});await t.settings();const ag2=t.sec('agents');
  assert(!t.calls.includes('GET /api/settings?agents=1'),'a non-owner asks for the owner-only agents read');assert.equal(t.qa('tbody tr',ag2).length,3);
  assert(/Owners see this/.test(ag2.textContent)&&/claude-opus-5-5/.test(ag2.textContent)&&!t.q('[data-connect-preview]',ag2),'the member view');t.ok();t.w.close();
+ // --- Approvals answered for you: an owner sees the default and turns it off, then on, with the approval_mode action ---
+ t=await boot();await t.settings();let apv=t.sec('approvals');assert(apv,'Settings has no Approvals section');
+ assert.equal(t.q('[data-app-yolo]',apv).dataset.appYolo,'default','the single-owner default is not shown');assert(/On by default/.test(apv.textContent),apv.textContent);
+ await t.click(t.q('[data-app-pref="approvals"]'));assert(t.sheet(),'Turn off opens no sheet');t.q('dialog.sheet form').dispatchEvent(new t.w.Event('submit',{cancelable:true}));await settle();
+ assert.deepEqual(t.st.yoloPosts,['off'],'Turn off did not post approval_mode off');apv=t.sec('approvals');assert.equal(t.q('[data-app-yolo]',apv).dataset.appYolo,'off');assert(/every approval waits/.test(apv.textContent),apv.textContent);
+ await t.click(t.q('[data-app-pref="approvals"]'));t.q('dialog.sheet form').dispatchEvent(new t.w.Event('submit',{cancelable:true}));await settle();
+ assert.deepEqual(t.st.yoloPosts,['off','yolo'],'Turn on did not post approval_mode yolo');assert.equal(t.q('[data-app-yolo]',t.sec('approvals')).dataset.appYolo,'on');t.ok();t.w.close();
+ // Someone who is not an owner has no switch.
+ t=await boot({owner:false});await t.settings();apv=t.sec('approvals');assert(apv&&!t.q('[data-app-pref="approvals"]',apv),'a non-owner has the approvals switch');assert(/owner’s choice/.test(apv.textContent));t.ok();t.w.close();
  // --- Settings unreadable: said, and Refresh tries again ---
  t=await boot({settings:500});await t.settings();assert(/Settings are down/.test(t.sec('agents').textContent),'a failed Settings read is hidden');
  assert(t.q('[data-app-pref="theme"]'),'the personal preferences wait for the Agents read');
