@@ -42,6 +42,17 @@ also has About (version, who is signed in, documentation), Sign out (`POST /api/
 feedback. Feedback is a copy of the `feedback` command with your words quoted, because the app
 has no feedback route. `testdata/dash_appsettings.cjs` checks this.
 
+Settings > Agents has Worker providers (libraos/engine#172, region:providers), an owner's: each worker tool's
+binding as the server reports it (`provider_status`: endpoint, key file path, whether its key can be used, pending
+requests) under three choices. Always use this provider is Bind (`provider_bind` with `tool`, `url` and
+`gateway_key` or `key_file`); Ask again if the endpoint changes lists each pending request, marked Approve again
+when its endpoint differs from the one bound, with Approve (`provider_approve`, sending back the request as shown:
+`id`, `tool`, `url`, `shown_key_file`) and Cancel (`provider_cancel` with `id`); Revoke access is `provider_revoke`
+with `tool`. Endpoints show as origins. A pasted key is read from its password field only to send it, cleared after
+every try and never rendered or stored; a key typed where a key file's path belongs is cleared and never sent. The
+person who filed a request is not offered Approve. Anyone else, and the shared token, sees no control and the page
+sends nothing. `testdata/dash_providers.cjs` checks this.
+
 A task whose worker named work it did not do (`remaining`, region:remaining: `taskRemaining`, `awDelivery`)
 keeps its check result, but its delivery reads Delivery incomplete with what remains, never Delivered, in the
 result strip, Details and `/panel`; a foreman item ready for merge with work remaining reads Work remaining, not
