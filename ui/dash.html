@@ -8538,7 +8538,14 @@ function awDelivery(dl,rem){dl=dl||{};
 // RUNNER_STATES, or absent while it runs), code (the fixed code of a refusal), network ('off' or the allowlist),
 // inputs and outputs ([{path, sha256, size}]). Details shows it in place of Delivery, which such a task never
 // has. Every value is the server's and goes in as text; a final state outside the fixed set reads Other.
+// libraos/engine#182: model_hosts (the model host(s) the task's box could reach: the owner's [runner.TOOL]
+// base_url host in place of the tool's provider hosts when one is set, never both) and model_endpoint ('owner' or
+// 'provider'). Details names them beside the network, with a note that only these and the allowlist are reachable;
+// an older server that sends no model_hosts gets no row and no note, never a guess.
 const runnerBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const RUNNER_ENDPOINTS={owner:'Set by the owner',provider:'The tool\u2019s provider'};
+function runnerModelHosts(r){const h=r.model_hosts;if(h==null)return null;
+  const list=(Array.isArray(h)?h:[h]).map(x=>String(x==null?'':x).trim()).filter(Boolean);return list}
 const RUNNER_STATES={succeeded:'Succeeded',failed:'Failed',check_failed:'Check failed',timed_out:'Timed out',budget_exceeded:'Budget used up',cancelled:'Cancelled',refused:'Refused'};
 function runnerFiles(title,key,files){files=Array.isArray(files)?files:[];
   return [el('h5',{class:'app-rfh'},title+' ('+files.length+')'),files.length?el('ul',{class:'app-rfiles','data-k':key},files.map(f=>{f=f||{};const size=Number(f.size);
@@ -8546,10 +8553,13 @@ function runnerFiles(title,key,files){files=Array.isArray(files)?files:[];
 function runnerSection(r,h4){if(!r||typeof r!=='object')return null;
   const fin=r.final_state?(Object.hasOwn(RUNNER_STATES,r.final_state)?RUNNER_STATES[r.final_state]:'Other'):'Running',
     net=Array.isArray(r.network)?(r.network.length?r.network.map(String).join(', '):'Off'):r.network==null||r.network==='off'?'Off':String(r.network),
-    attempt=Number(r.attempt)>0?String(Math.floor(Number(r.attempt))):'',dt=(k,v,key)=>v===''||v==null?[]:[el('dt',{},k),el('dd',{'data-k':key},v)];
+    attempt=Number(r.attempt)>0?String(Math.floor(Number(r.attempt))):'',dt=(k,v,key)=>v===''||v==null?[]:[el('dt',{},k),el('dd',{'data-k':key},v)],
+    hosts=runnerModelHosts(r),endpoint=typeof r.model_endpoint==='string'&&Object.hasOwn(RUNNER_ENDPOINTS,r.model_endpoint)?RUNNER_ENDPOINTS[r.model_endpoint]:'';
   return el('section',{class:'app-psec','data-sec':'runner'},h4('Task runner'),
     el('span',{class:'app-verdict','data-k':'runner-state','data-outcome':r.final_state?(Object.hasOwn(RUNNER_STATES,r.final_state)?r.final_state:'other'):'running'},fin),
-    el('dl',{style:'margin-top:6px'},...dt('Attempt',attempt,'runner-attempt'),...dt('Code',r.code?el('code',{},String(r.code)):'','runner-code'),...dt('Network',net,'runner-network')),
+    el('dl',{style:'margin-top:6px'},...dt('Attempt',attempt,'runner-attempt'),...dt('Code',r.code?el('code',{},String(r.code)):'','runner-code'),...dt('Network',net,'runner-network'),
+      ...(hosts?dt(hosts.length===1?'Model host':'Model hosts',hosts.length?hosts.join(', '):'None','runner-model-hosts'):[]),...(hosts?dt('Model endpoint',endpoint,'runner-model-endpoint'):[])),
+    hosts?el('p',{class:'app-note','data-k':'runner-reach'},'The task\u2019s box could reach '+(hosts.length?'only the model '+(hosts.length===1?'host':'hosts')+(net==='Off'?'; its network is off.':' and the network allowlist.'):net==='Off'?'no model host; its network is off.':'only the network allowlist.')):null,
     ...runnerFiles('Inputs','runner-inputs',r.inputs),...runnerFiles('Outputs','runner-outputs',r.outputs))}
 // end:runner
 function awDetails(hid,load){const box=awSec('details');
