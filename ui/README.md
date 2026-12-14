@@ -66,7 +66,11 @@ sends its attempt evidence as `runner` (`attempt`, `final_state`, `code`, `netwo
 `path`, `sha256` and `size`), the task's Details shows a Task runner section in place of Delivery: the final
 state from a fixed set (`RUNNER_STATES`; any other reads Other, none yet reads Running), the attempt, a refusal's
 code, the network (Off or the allowlist), and each input and output file with its full sha256, all as text.
-`testdata/dash_appworkspace.cjs` checks this.
+When `runner` also sends `model_hosts` (libraos/engine#182: the model host or hosts the task's box could reach, the
+owner's `[runner.claude]` / `[runner.codex]` `base_url` host in place of the tool's provider hosts when one is set)
+and `model_endpoint` (`owner` or `provider`), the section names them as Model host(s) and Model endpoint and notes
+that only the model host(s) and the network allowlist were reachable. A server that sends no `model_hosts` gets no
+such row or note; an endpoint outside the two is not shown. `testdata/dash_appworkspace.cjs` checks this.
 
 Presence (libraos/core#1567, `presenceMark`, `hostMark`) is drawn only from the fields the server
 sends: `presence`, `presence_label`, `online`, `last_seen`, `last_sync`, `presence_why` on each
