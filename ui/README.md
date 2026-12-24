@@ -58,7 +58,8 @@ Settings > Workers, and the personal app's Settings, have SSH environments (regi
 `ssh_env_check`; the next sheet shows the host, the key type and the whole SHA256 fingerprint from that answer, and
 only Trust and add sends `ssh_env_add`, with that fingerprint and that answer's token. Both are held in memory
 for that one sheet and never stored. Going back to the form, or any refused add, needs a new check. A refusal shows the
-server's message; Remove (`ssh_env_remove`) asks first. `testdata/dash_sshenvs.cjs` checks this.
+server's message; Remove (`ssh_env_remove`) asks first. Add is there while the list is read and
+when it could not be. `testdata/dash_sshenvs.cjs` checks this.
 
 A task whose worker named work it did not do (`remaining`, region:remaining: `taskRemaining`, `awDelivery`)
 keeps its check result, but its delivery reads Delivery incomplete with what remains, never Delivered, in the

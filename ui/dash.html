@@ -2255,7 +2255,7 @@ const SETTINGS={data:null,section:'agents',request:0,identity:'',diagnostics:nul
 // PROV: Settings > Agents > Worker providers' last provider_status answer (region:providers).
 const PROV={data:null,request:0,error:''};
 // SSHENV: the person's own SSH environments as last listed (region:sshenvs); box is the app's Settings box.
-const SSHENV={data:null,request:0,error:'',denied:false,missing:false,note:'',box:null};
+const SSHENV={data:null,request:0,loading:false,error:'',denied:false,missing:false,note:'',box:null};
 const SET_SECTIONS=[
   {id:'agents',group:'Server',title:'Agents',sub:'Claude, Codex, opencode',desc:'Which coding agents this host can start, and whether '+PRODUCT+' is connected to each.'},
   {id:'models',group:'Server',title:'Models and prices',sub:'configured, used, price list',edit:true,desc:'The models each agent and role is set to, the ones runs actually used, and their prices.'},
@@ -2558,29 +2558,35 @@ const SSHENV_FIELD={name_taken:'name',not_yours:'name',host_unreachable:'host',h
 function sshEnvHost(x){const h=String(x.host||'');return (x.user?x.user+'@':'')+(x.port&&Number(x.port)!==22?(h.includes(':')?'['+h+']':h)+':'+x.port:h)}
 // sshEnvFail: a refused call as {message, code}: the server's own words, and how long to wait when it says.
 function sshEnvFail(e){const b=e&&e.body||{},wait=Number(b.retry_after);return {code:String(b.code||''),message:errorText(e)+(wait>0?' Try again in '+wait+' second'+(wait===1?'':'s')+'.':'')}}
-function sshEnvReset(){SSHENV.request++;SSHENV.data=null;SSHENV.error=SSHENV.note='';SSHENV.denied=SSHENV.missing=false;sshEnvDraw();if(SSHENV.box&&SSHENV.box.isConnected)sshEnvLoad()}
-async function sshEnvLoad(){const seq=++SSHENV.request,identity=settingsIdentity();if(!SSHENV.data)sshEnvDraw();let data=null,error='',denied=false,missing=false;
+function sshEnvReset(){SSHENV.request++;SSHENV.loading=false;SSHENV.data=null;SSHENV.error=SSHENV.note='';SSHENV.denied=SSHENV.missing=false;sshEnvDraw();if(SSHENV.box&&SSHENV.box.isConnected)sshEnvLoad()}
+// sshEnvUnread: nothing is read, being read or refused, as after a reset while no list was on the page.
+function sshEnvUnread(){const s=SSHENV;return !s.data&&!s.loading&&!s.error&&!s.denied&&!s.missing}
+async function sshEnvLoad(){const seq=++SSHENV.request,identity=settingsIdentity();SSHENV.loading=true;if(!SSHENV.data)sshEnvDraw();let data=null,error='',denied=false,missing=false;
   try{const r=await fetch('/api/sshenvs',{cache:'no-store',headers:auth()});let d={};try{d=await r.json()}catch(e){}
     if(r.ok&&d&&Array.isArray(d.environments))data=d.environments.filter(x=>x&&x.name);
     else if(r.ok||r.status===404)missing=true;
     else{denied=r.status===401||r.status===403;error=d&&d.error||(denied?'Sign in as yourself to see your SSH environments.':'Could not read SSH environments (HTTP '+r.status+').')}}
   catch(e){error=errorText(e)}
-  if(seq!==SSHENV.request||identity!==settingsIdentity())return;
+  if(seq!==SSHENV.request)return;SSHENV.loading=false;if(identity!==settingsIdentity())return;
   if(data||denied||missing)SSHENV.data=data;Object.assign(SSHENV,{error,denied,missing});sshEnvDraw()}
-function sshEnvDraw(){const team=$('set-sshenvs');if(team)team.replaceChildren(el('h3',{},'SSH environments'),...sshEnvBody(false));if(SSHENV.box)SSHENV.box.replaceChildren(...sshEnvBody(true))}
+// Add is there before the list is, so a list that arrives keeps the focus on it.
+function sshEnvDraw(){const team=$('set-sshenvs'),at=document.activeElement,add=at&&at.hasAttribute('data-sshenv-add')?at.id:'';if(team)team.replaceChildren(el('h3',{},'SSH environments'),...sshEnvBody(false));if(SSHENV.box)SSHENV.box.replaceChildren(...sshEnvBody(true));
+  if(add&&!at.isConnected&&$(add))$(add).focus({preventScroll:true})}
 function sshEnvBody(app){const s=SSHENV,cls=app?'app-btn':'',cmd=(text,c)=>app?cliSame([c]):el('p',{class:'mute'},text,el('code',{},c));
   const intro=el('p',{class:'mute'},'Your own hosts that a worker can run on over SSH. Only you see them. A task on one is started from a terminal.');
   if(s.missing)return [el('p',{class:'mute','data-sshenv-missing':''},'This server does not manage SSH environments from this page.'),cmd('At a terminal on this host: ',CLI+' env add ssh NAME USER@HOST')];
   if(s.denied)return [intro,el('p',{class:'state','data-sshenv-denied':''},s.error)];
   const err=s.error?el('p',{role:'alert',class:'set-failure','data-sshenv-error':''},s.error):null;
-  if(!s.data)return [intro,err||el('p',{class:'mute',role:'status'},'Reading SSH environments…')];
+  // Adding needs no list: a list that is slow or could not be read does not hold it back.
+  const add=el('div',{class:'sshenv-add'},el('button',{type:'button',class:cls,id:(app?'app':'set')+'-sshenv-add','data-sshenv-add':'',onclick:()=>sshEnvAdd()},'Add SSH environment…'));
+  if(!s.data)return [intro,err||el('p',{class:'mute',role:'status'},'Reading SSH environments…'),add];
   return [intro,err,
     s.data.length?settingsTable(['Name','Host','Work directory','Last connected',''],s.data.map(x=>[
       el('span',{'data-sshenv':x.name},el('strong',{},x.name),x.allowed===false?el('small',{class:'tm-why set-failure','data-sshenv-refused':''},x.refused||'The SSH host policy refuses this host.'):null),
       el('span',{},sshEnvHost(x),x.fingerprint?el('small',{class:'tm-why mono sshenv-fp','data-sshenv-key':''},x.fingerprint):null),x.workdir,settingsWhen(x.last_connect),
       el('button',{type:'button',class:cls,'data-sshenv-remove':x.name,'aria-label':'Remove '+x.name,onclick:()=>sshEnvRemove(x)},'Remove…')])):el('p',{class:'mute','data-sshenv-none':''},'No SSH environments yet.'),
     s.note?el('p',{class:'mute',role:'status','data-sshenv-note':''},s.note):null,
-    el('div',{class:'sshenv-add'},el('button',{type:'button',class:cls,id:(app?'app':'set')+'-sshenv-add','data-sshenv-add':'',onclick:()=>sshEnvAdd()},'Add SSH environment…')),
+    add,
     cmd('Run a task on one from a terminal: ',CLI+' new "GOAL" --verify "CHECK" --to ssh:NAME')].filter(Boolean)}
 // sshEnvAdd: form, check, question, add. Each turn of the loop is a new check with its own answer.
 async function sshEnvAdd(){let form={},fail=null;
@@ -8158,7 +8164,7 @@ function appSettingsPage(){const p=$('app-page');if(!APP.on||APPS.page!=='settin
       cliSame([CLI+' config set dispatch.default_tool '+(OB_AGENTS[st.defaultAgent]?st.defaultAgent:'TOOL'),CLI+' connect TOOL'],{cls:'app-pref-cli'})
     ]:[el('p',{role:appSettingsError?'alert':'status'},appSettingsError||'Loading personal preferences…'),el('button',{type:'button',class:'app-btn',disabled:appSettingsLoading,onclick:appSettingsLoad},'Try again')],
     appCliPref()),appAgentsSection(),appSshEnvSection(),appApprovalsSection(),appAboutSection());
-  if(!APPSET.asked){APPSET.asked=true;appAgentsLoad();sshEnvLoad()}
+  if(!APPSET.asked){APPSET.asked=true;appAgentsLoad();sshEnvLoad()}else if(sshEnvUnread())sshEnvLoad()
   if(keep){const n=p.querySelector('[data-app-pref="'+keep+'"]');if(n)n.focus({preventScroll:true})}}
 // Agents on this computer (refresh item 6): the server's Settings > Agents table, the same renderer
 // (settingsAgentsTable) and the same data (GET /api/settings, then ?agents=1 for an owner), which
