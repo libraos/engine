@@ -928,6 +928,10 @@ input[type=checkbox]{appearance:none;width:30px;height:18px;min-width:30px;borde
 .prov-choices{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.prov-choices>li{border-top:1px solid var(--line);padding-top:8px;min-width:0}.prov-choices>li>p{margin:2px 0 0}
 .prov-choices .set-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.prov-req{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:var(--r-s);min-width:0}.prov-req p{margin:0 0 4px}.prov-req dd{overflow-wrap:anywhere}
 .prov-reconfirm{border-left:3px solid var(--amber);padding-left:8px;margin:4px 0}.prov-lead{margin-bottom:8px}.prov-lead dd{overflow-wrap:anywhere}
+/* Settings > Workers > SSH environments (region:sshenvs), the app's Settings and its two sheets; a fingerprint is always shown whole */
+#set-sshenvs{margin-top:20px}#set-sshenvs>h3{margin:0 0 4px}.sshenv-fp{overflow-wrap:anywhere;user-select:all}.sshenv-add{margin:12px 0}
+.sshenv-key{display:grid;gap:12px;min-width:0}.sshenv-key p{margin:0}.sshenv-key dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:0}.sshenv-key dt{color:var(--mute)}.sshenv-key dd{margin:0;overflow-wrap:anywhere}
+.sshenv-key .sshenv-fp{display:block;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--sunk);color:var(--fg)}.sshenv-changed{display:grid;gap:8px;border-left:3px solid var(--red);padding-left:8px}
 #set-workers p a{display:inline;min-height:0;min-width:0}/* a link inside a sentence stays in it (the touch rule made it a block) */
 /* end:css-settings */
 /* region:css-app-watchdog: agentd app's notice that no watchdog runs (libraos/core#560), under the top bar like the restart note */
@@ -1153,7 +1157,7 @@ body.app-paged .app-center>.app-tabstrip,body.app-paged .app-center>.app-tabbody
 .app-agents .cli-line{display:flex;align-items:center;gap:8px}.app-agents .cli-line code{flex:1;min-width:0;margin:0}
 .app-about dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;margin:12px 0 0;font-size:12px}.app-about dt{color:var(--o-mfg)}.app-about dd{margin:0;color:var(--o-fg);display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
 .app-about a{color:var(--o-fg)}.app-feedback-cmd{white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:860px){.app-pref .app-btn{min-height:44px}.app-preferences .app-pref{gap:12px}}
+@media(max-width:860px){.app-pref .app-btn,[data-app-sshenvs] .app-btn{min-height:44px}.app-preferences .app-pref{gap:12px}}
 /* end:css-app-settings */
 /* region:css-app-newtask: New task in the personal app (libraos/core#564), the reference app's "Create worktree" dialog
    (NewWorkspaceComposerModal + shadcn Dialog, MIT): sm:max-w-lg 512px, p-6, rounded-lg 10px, border black/14
@@ -1721,7 +1725,7 @@ body.panel-mode #appwatchdog,body.panel-mode #dashrestart{display:none}
   <p id="set-error" role="alert" hidden></p><p id="set-status" class="mute" role="status">Loading settings…</p>
   <section class="runs set-group" id="set-agents" aria-labelledby="set-title"><div id="set-agents-table"></div><div id="set-connect-result" class="set-connect-out" hidden></div><div id="set-providers" aria-label="Worker providers" role="region"></div><div id="set-agents-body"></div></section>
   <section class="runs set-group" id="set-models" aria-labelledby="set-title" hidden><div id="set-models-body"></div></section>
-  <section class="runs set-group" id="set-workers" aria-labelledby="set-title" hidden><div id="set-workers-body"></div><p class="mute" id="set-dispatch"></p><p class="mute" id="set-triggers" data-owner-only><a href="#triggers">Triggers</a>: what starts a worker on its own (off by default), and templates for it. Owners only.</p></section>
+  <section class="runs set-group" id="set-workers" aria-labelledby="set-title" hidden><div id="set-workers-body"></div><div id="set-sshenvs" aria-label="SSH environments" role="region"></div><p class="mute" id="set-dispatch"></p><p class="mute" id="set-triggers" data-owner-only><a href="#triggers">Triggers</a>: what starts a worker on its own (off by default), and templates for it. Owners only.</p></section>
   <section class="runs set-group" id="set-connections" aria-labelledby="set-title" hidden><div id="set-connections-body"></div></section>
   <section class="runs set-group" id="set-terminal" aria-labelledby="set-title" hidden><div id="set-terminal-body"></div></section>
   <section class="runs set-group" id="set-diagnostics" aria-labelledby="set-title" hidden><div id="set-diagnostics-body"></div></section>
@@ -2250,10 +2254,12 @@ function setTheme(v){try{if(v==='light'||v==='dark')localStorage.setItem('dash-t
 const SETTINGS={data:null,section:'agents',request:0,identity:'',diagnostics:null,agents:null,agentsRequest:0,loading:false};
 // PROV: Settings > Agents > Worker providers' last provider_status answer (region:providers).
 const PROV={data:null,request:0,error:''};
+// SSHENV: the person's own SSH environments as last listed (region:sshenvs); box is the app's Settings box.
+const SSHENV={data:null,request:0,error:'',denied:false,missing:false,note:'',box:null};
 const SET_SECTIONS=[
   {id:'agents',group:'Server',title:'Agents',sub:'Claude, Codex, opencode',desc:'Which coding agents this host can start, and whether '+PRODUCT+' is connected to each.'},
   {id:'models',group:'Server',title:'Models and prices',sub:'configured, used, price list',edit:true,desc:'The models each agent and role is set to, the ones runs actually used, and their prices.'},
-  {id:'workers',group:'Server',title:'Workers',sub:'limits, budgets, sandbox, rules',edit:true,desc:'How many workers run at once, their default tool and budget, and what they may reach.'},
+  {id:'workers',group:'Server',title:'Workers',sub:'limits, budgets, sandbox, rules',edit:true,desc:'How many workers run at once, their default tool and budget, what they may reach, and your own SSH environments.'},
   {id:'repositories',group:'Server',title:'Repositories',sub:'checkouts workers run in',team:'repositories',desc:'The checkouts on this host that workers can run in.',askTo:'add one',askMore:()=>[' Or in a terminal on this host: ',el('code',{},CLI+' repo add DIR'),'.']},
   {id:'roles',group:'Server',title:'Roles',sub:'agents/NAME.md',team:'roles',desc:'agents/NAME.md in each repository: tool, model, sandbox, budget. A task offered with that role starts a worker defined by the file.'},
   {id:'sessions',group:'Server',title:'Sessions on this host',sub:'connected, ended, not connected',team:'host',desc:'Sessions connected to '+PRODUCT+', grouped by checkout. Recently ended sessions, and Claude sessions on this host that are not connected to '+PRODUCT+', are below.'},
@@ -2315,14 +2321,14 @@ function workspaceSwitch(w,what){const on=!w.agent_access;return actionSheet({ti
   'workspace-agent:'+w.name,{action:'workspace_agent_access',workspace:w.name,agent_access:on},on?'Agent access on':'Agent access off')}
 function settingsTeamRefresh(){settingsLoad();teamLoadLists();if(SETTINGS.section==='repositories'&&typeof reposLoad==='function')reposLoad()}
 function settingsAccess(){ownerOnlyShow();$('set-access').replaceChildren(el('dl',{},el('dt',{},'Signed in as'),el('dd',{},TOKEN?'Shared token':USER||'Guest'),el('dt',{},'Access'),el('dd',{},ROLE==='owner'?'Owner':ROLE||'Read-only'),el('dt',{},'Change access'),el('dd',{},'Ask an owner to change your role or send a sign-in link.')));
-  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history','workspaces'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();PROV.data=null;PROV.error='';PROV.request++;$('set-providers').replaceChildren();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
+  if(SETTINGS.identity!==settingsIdentity()){SETTINGS.identity=settingsIdentity();SETTINGS.request++;SETTINGS.data=null;SETTINGS.diagnostics=null;SETTINGS.loading=false;$('set-invite-once').replaceChildren();$('set-invite-once').hidden=true;SETTINGS.agents=null;SETTINGS.agentsRequest++;$('set-connect-result').replaceChildren();$('set-connect-result').hidden=true;for(const n of ['agents','models','personal','workers','connections','terminal','diagnostics','app','history','workspaces'])$('set-'+n+'-body').replaceChildren();$('set-agents-table').replaceChildren();PROV.data=null;PROV.error='';PROV.request++;$('set-providers').replaceChildren();sshEnvReset();settingsSections();if(ROUTE.item==='settings'||teamUsersShown())settingsLoad()}}
 async function settingsAPI(body,query=''){const identity=settingsIdentity(),r=await fetch('/api/settings'+query,{method:body?'POST':'GET',cache:'no-store',headers:{...auth(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let d={};try{d=await r.json()}catch(e){}if(body&&identity!==settingsIdentity())throw new Error('Sign-in changed while saving. Refresh to check the result.');if(!r.ok){const err=new Error(d.error||'Could not read Settings (HTTP '+r.status+').');err.status=r.status;throw err}return d}
 async function settingsLoad(){const seq=++SETTINGS.request,identity=settingsIdentity();SETTINGS.loading=true;$('set-error').hidden=true;$('set-status').textContent='Loading settings…';try{const d=await settingsAPI();if(seq!==SETTINGS.request||identity!==settingsIdentity())return;SETTINGS.data=d;SETTINGS.identity=identity;settingsRender();$('set-status').textContent=''}catch(e){if(seq===SETTINGS.request){SETTINGS.err=errorText(e);$('set-error').textContent=SETTINGS.err;$('set-error').hidden=false;$('set-status').textContent=SETTINGS.data?'Showing the previous settings. Refresh to try again.':'Sign in to view settings.'}}finally{if(seq===SETTINGS.request){SETTINGS.loading=false;SETTINGS.at=Date.now();if(teamUsersShown())teamDraw()}}}
 // settingsShow shows one section, marks it in the panel, and names it in the top bar.
 function settingsShow(id){const sec=SET_SECTIONS.find(x=>x.id===id&&!x.href)||SET_SECTIONS[0];id=sec.id;SETTINGS.section=id;for(const g of SET_IDS){const n=$('set-'+g);if(n)n.hidden=g!==id}
   for(const a of $('settings-sections').querySelectorAll('a[data-section]')){if(a.dataset.section===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   settingsHead($('set-head'),sec,true);const th=$('set-team-head'),onTeam=ROUTE.item==='settings'&&!!sec.team;th.hidden=!onTeam;if(onTeam)settingsHead(th,sec,false);else th.replaceChildren();if(ROUTE.item==='settings'){$('page-title').replaceChildren('Settings',el('span',{},' / '+sec.title));if(!APP.on&&!AP.on)document.title=sec.title+' · '+SERVER_NAME}
-  if(ROUTE.item!=='settings')return;if(id==='diagnostics'&&SETTINGS.data)settingsDiagnostics();if(id==='agents'&&SETTINGS.data)settingsAgentsLoad();if(id==='workspaces')workspacesLoad()}
+  if(ROUTE.item!=='settings')return;if(id==='diagnostics'&&SETTINGS.data)settingsDiagnostics();if(id==='agents'&&SETTINGS.data)settingsAgentsLoad();if(id==='workspaces')workspacesLoad();if(id==='workers'&&SETTINGS.data)sshEnvLoad()}
 // settingsSections: the panel's three groups; a section that lives elsewhere is a link there, and an owner's (Triggers) is left out for anyone else.
 function settingsSections(){const own=settingsOwner(),shown=SET_SECTIONS.filter(x=>!x.owner||own),groups=[...new Set(shown.map(x=>x.group))],key=shown.map(x=>x.id).join()+'|'+own;if($('settings-sections').dataset.key===key)return;$('settings-sections').dataset.key=key;
   $('settings-sections').replaceChildren(...groups.map(g=>el('div',{class:'pgroup',role:'group','aria-label':g},el('div',{class:'pgroup-name'},g),...shown.filter(x=>x.group===g).map(x=>el('a',{class:'pitem set-item',href:x.href||'#settings/'+x.id,'data-section':x.id,'data-section-link':x.href?'':null},el('span',{class:'set-item-t'},el('span',{},x.title),el('small',{class:'set-item-sub',title:x.sub},x.sub)),x.ownerOnly&&!own?el('span',{class:'set-item-tag'},'Owners'):null)))));if(ROUTE.item==='settings')settingsShow(SETTINGS.section)}
@@ -2539,6 +2545,91 @@ function provRevoke(t){if(!provCan())return Promise.resolve(null);let result=nul
   return sheet({title:'Revoke access for '+provName(t.tool),description:'Clears '+provName(t.tool)+'’s gateway ('+provOrigin(t.base_url)+') and key file together, and removes a key file Settings wrote. Workers then use '+provName(t.tool)+'’s own sign-in, and a task that names provider gateway is refused. It applies to '+(t.applies_to||PROV_SCOPE)+'.',action:'Revoke access',danger:true,pending:'Revoking…',
     onSubmit:async()=>{result=await settingsAPI({action:'provider_revoke',tool:t.tool});await provLoad()}}).then(v=>{if(v&&result)toast('Access revoked: '+provName(t.tool)+' workers use their own sign-in',true);return v?true:null})}
 // end:providers
+// region:sshenvs: a person's own SSH environments (docs/cli.md, "SSH environments from the dash"), in Settings >
+// Workers and in the app's Settings: GET /api/sshenvs lists them; ssh_env_check, ssh_env_add and ssh_env_remove
+// go through POST /api/action. Adding is two sheets. The first is the form and sends the check. The second shows
+// the host, key type and fingerprint that check answered, and only its button sends ssh_env_add, with that same
+// fingerprint and token. Both live in the one answer handed from sheet to sheet (never in SSHENV, storage, an
+// address, the page's markup or a log), and are gone when the second sheet closes. The server spends a token on
+// any try, so a refused add, like Change details, goes back to the form, and the way on is a new check.
+const SSHENV_NAME=/^[a-z0-9][a-z0-9_-]{0,63}$/,SSHENV_FP=/^SHA256:[A-Za-z0-9+/]{43}$/;
+// The field a refusal is about, by its code: it gets the focus.
+const SSHENV_FIELD={name_taken:'name',not_yours:'name',host_unreachable:'host',host_not_allowed:'host',address_not_allowed:'host',key_file_unusable:'key_file',login_failed:'key_file',workdir_needed:'workdir'};
+function sshEnvHost(x){const h=String(x.host||'');return (x.user?x.user+'@':'')+(x.port&&Number(x.port)!==22?(h.includes(':')?'['+h+']':h)+':'+x.port:h)}
+// sshEnvFail: a refused call as {message, code}: the server's own words, and how long to wait when it says.
+function sshEnvFail(e){const b=e&&e.body||{},wait=Number(b.retry_after);return {code:String(b.code||''),message:errorText(e)+(wait>0?' Try again in '+wait+' second'+(wait===1?'':'s')+'.':'')}}
+function sshEnvReset(){SSHENV.request++;SSHENV.data=null;SSHENV.error=SSHENV.note='';SSHENV.denied=SSHENV.missing=false;sshEnvDraw();if(SSHENV.box&&SSHENV.box.isConnected)sshEnvLoad()}
+async function sshEnvLoad(){const seq=++SSHENV.request,identity=settingsIdentity();if(!SSHENV.data)sshEnvDraw();let data=null,error='',denied=false,missing=false;
+  try{const r=await fetch('/api/sshenvs',{cache:'no-store',headers:auth()});let d={};try{d=await r.json()}catch(e){}
+    if(r.ok&&d&&Array.isArray(d.environments))data=d.environments.filter(x=>x&&x.name);
+    else if(r.ok||r.status===404)missing=true;
+    else{denied=r.status===401||r.status===403;error=d&&d.error||(denied?'Sign in as yourself to see your SSH environments.':'Could not read SSH environments (HTTP '+r.status+').')}}
+  catch(e){error=errorText(e)}
+  if(seq!==SSHENV.request||identity!==settingsIdentity())return;
+  if(data||denied||missing)SSHENV.data=data;Object.assign(SSHENV,{error,denied,missing});sshEnvDraw()}
+function sshEnvDraw(){const team=$('set-sshenvs');if(team)team.replaceChildren(el('h3',{},'SSH environments'),...sshEnvBody(false));if(SSHENV.box)SSHENV.box.replaceChildren(...sshEnvBody(true))}
+function sshEnvBody(app){const s=SSHENV,cls=app?'app-btn':'',cmd=(text,c)=>app?cliSame([c]):el('p',{class:'mute'},text,el('code',{},c));
+  const intro=el('p',{class:'mute'},'Your own hosts that a worker can run on over SSH. Only you see them. A task on one is started from a terminal.');
+  if(s.missing)return [el('p',{class:'mute','data-sshenv-missing':''},'This server does not manage SSH environments from this page.'),cmd('At a terminal on this host: ',CLI+' env add ssh NAME USER@HOST')];
+  if(s.denied)return [intro,el('p',{class:'state','data-sshenv-denied':''},s.error)];
+  const err=s.error?el('p',{role:'alert',class:'set-failure','data-sshenv-error':''},s.error):null;
+  if(!s.data)return [intro,err||el('p',{class:'mute',role:'status'},'Reading SSH environments…')];
+  return [intro,err,
+    s.data.length?settingsTable(['Name','Host','Work directory','Last connected',''],s.data.map(x=>[
+      el('span',{'data-sshenv':x.name},el('strong',{},x.name),x.allowed===false?el('small',{class:'tm-why set-failure','data-sshenv-refused':''},x.refused||'The SSH host policy refuses this host.'):null),
+      el('span',{},sshEnvHost(x),x.fingerprint?el('small',{class:'tm-why mono sshenv-fp','data-sshenv-key':''},x.fingerprint):null),x.workdir,settingsWhen(x.last_connect),
+      el('button',{type:'button',class:cls,'data-sshenv-remove':x.name,'aria-label':'Remove '+x.name,onclick:()=>sshEnvRemove(x)},'Remove…')])):el('p',{class:'mute','data-sshenv-none':''},'No SSH environments yet.'),
+    s.note?el('p',{class:'mute',role:'status','data-sshenv-note':''},s.note):null,
+    el('div',{class:'sshenv-add'},el('button',{type:'button',class:cls,id:(app?'app':'set')+'-sshenv-add','data-sshenv-add':'',onclick:()=>sshEnvAdd()},'Add SSH environment…')),
+    cmd('Run a task on one from a terminal: ',CLI+' new "GOAL" --verify "CHECK" --to ssh:NAME')].filter(Boolean)}
+// sshEnvAdd: form, check, question, add. Each turn of the loop is a new check with its own answer.
+async function sshEnvAdd(){let form={},fail=null;
+  for(;;){const chk=await sshEnvForm(form,fail);if(!chk)return;form=chk.form;fail=await sshEnvTrust(chk);if(!fail)return}}
+function sshEnvBusy(text){return el('p',{class:'mute',role:'status','data-sshenv-busy':'',hidden:true},text)}
+// sshEnvForm resolves to {form, answer, identity} after a check the server accepted, else null.
+function sshEnvForm(form,fail){let ui=null,chk=null;const busy=sshEnvBusy('Connecting to the host to read its key. This can take 30 seconds.'),why=fail&&fail.message?el('p',{role:'alert',class:'set-failure','data-sshenv-refusal':fail.code||''},fail.message):null;
+  const focus=code=>{const n=ui&&ui.inputs[SSHENV_FIELD[code]];if(n)n.focus()};
+  const done=sheet({title:'Add an SSH environment',description:'First the host is asked for its key. Nothing is saved until you have seen the key’s fingerprint and trust it.',action:'Check host',pending:'Checking the host…',lead:why,content:busy,
+    fields:[{name:'name',label:'Name',value:form.name,required:true,maxlength:64,hint:'Lower-case letters, digits, - and _, such as box.'},
+      {name:'host',label:'Host',value:form.host,required:true,hint:'user@host, or a host from ~/.ssh/config.'},
+      {name:'port',label:'Port',value:form.port,maxlength:5,hint:'Left empty: from ~/.ssh/config, else 22.'},
+      {name:'key_file',label:'Key file path',value:form.key_file,hint:'A private key under your home directory, mode 600, with no passphrase, such as ~/.ssh/id_ed25519. The path, never the key itself. Left empty: your usual SSH key.'},
+      {name:'workdir',label:'Work directory',value:form.workdir,hint:'Where tasks run on the host. Left empty: chosen from its home directory.'}],
+    setup:api=>{ui=api;for(const n of Object.values(api.inputs)){n.setAttribute('spellcheck','false');n.setAttribute('autocapitalize','none')}api.inputs.port.setAttribute('inputmode','numeric')},
+    validate:v=>{if(!SSHENV_NAME.test(v.name))return ['name','Use lower-case letters, digits, - and _, starting with a letter or digit.'];
+      if(v.port&&(!/^\d+$/.test(v.port)||Number(v.port)<1||Number(v.port)>65535))return ['port','Use a number from 1 to 65535.'];
+      if(/BEGIN|PRIVATE KEY/.test(v.key_file)){ui.inputs.key_file.value='';return ['key_file','Use the path of the key file. What was typed looks like the key itself, so it was cleared and not sent.']}
+      if(v.key_file&&!PROV_FILE.test(v.key_file))return ['key_file','Use a full path, or one that starts with ~/.'];return null},
+    onSubmit:async v=>{const identity=settingsIdentity(),body={action:'ssh_env_check',name:v.name,host:v.host};if(v.port)body.port=Number(v.port);if(v.key_file)body.key_file=v.key_file;if(v.workdir)body.workdir=v.workdir;
+      if(why)why.hidden=true;busy.hidden=false;for(const n of Object.values(ui.inputs))n.disabled=true;let refused=null;
+      try{const answer=await act(body);
+        if(identity!==settingsIdentity())throw new Error('Your sign-in changed during the check. Check the host again.');
+        if(!SSHENV_FP.test(String(answer.fingerprint))||typeof answer.token!=='string'||!answer.token)throw new Error('The server’s answer has no host key fingerprint to confirm. Nothing was added.');
+        chk={form:v,answer,identity}}
+      catch(e){refused=sshEnvFail(e)}finally{busy.hidden=true;for(const n of Object.values(ui.inputs))n.disabled=false}
+      if(refused){focus(refused.code);throw new Error(refused.message)}}});
+  if(fail)focus(fail.code);return done.then(v=>v?chk:null)}
+// sshEnvTrust asks about the key chk's answer shows. Resolves to null when it was added or cancelled, else to
+// what sends the person back to the form: a refusal, or {} for Change details.
+function sshEnvTrust(chk){const a=chk.answer,name=chk.form.name,fingerprint=a.fingerprint,busy=sshEnvBusy('Logging in to the host and saving the environment. This can take up to 3 minutes.');let back=null;
+  const until=timeEl(a.expires_at,'minute'),change=el('button',{type:'button','data-sshenv-change':'',onclick:()=>{if(change.disabled||!activeSheet)return;back={};activeSheet.cancel()}},'Change details');
+  const lead=el('div',{class:'sshenv-key','data-sshenv-confirm':''},
+    a.key_changed?el('div',{class:'sshenv-changed','data-sshenv-changed':''},el('p',{class:'set-failure'},'The host’s key changed. '+name+' is pinned to another key now:'),el('code',{class:'sshenv-fp','data-sshenv-old':''},a.old_fingerprint||'not known'),el('p',{},'Go on only if you know why, such as a reinstalled or different host. Otherwise someone may be answering in its place.')):
+      a.replaces?el('p',{'data-sshenv-replaces':''},'This replaces your environment '+name+'. The host key is the same as before.'):null,
+    el('dl',{},el('dt',{},'Host'),el('dd',{'data-sshenv-host':''},(a.user?a.user+'@':'')+a.host),el('dt',{},'Port'),el('dd',{'data-sshenv-port':''},a.port),el('dt',{},'Work directory'),el('dd',{},a.workdir||'Chosen from the host’s home directory'),el('dt',{},'Key type'),el('dd',{'data-sshenv-keytype':''},a.key_type)),
+    el('div',{},el('p',{class:'mute'},'Fingerprint'),el('code',{class:'sshenv-fp','data-sshenv-fingerprint':''},fingerprint)),
+    el('p',{class:'mute'},'Compare it with the fingerprint from whoever runs the host, or from ssh-keygen -lf on the host’s own public key file.',until?[' This check is good until ',until,'.']:null),
+    el('p',{},el('strong',{'data-sshenv-question':''},'Do you trust this host?')),el('div',{},change),busy);
+  return sheet({title:'Trust the host for '+name+'?',description:'Nothing is saved yet. If you trust it, this key is pinned and tasks go only to a host that has it.',action:'Trust and add',pending:'Adding…',caution:true,danger:!!a.key_changed,lead,
+    onSubmit:async()=>{busy.hidden=false;change.disabled=true;
+      try{if(chk.identity!==settingsIdentity())throw new Error('Your sign-in changed since the check. Check the host again.');
+        await act({action:'ssh_env_add',name,token:a.token,fingerprint})}
+      catch(e){back=sshEnvFail(e)}
+      sshEnvLoad();return true}})
+    .then(v=>{if(v&&!back){SSHENV.note='';toast('SSH environment '+name+' added',true)}return back})}
+function sshEnvRemove(x){return actionSheet({title:'Remove '+x.name+'?',description:'Removes the environment for '+sshEnvHost(x)+' and its pinned host key from this computer. Files that tasks left on the host stay there.',action:'Remove',danger:true,pending:'Removing…',
+  sent:j=>{SSHENV.note=typeof j.note==='string'&&j.note?x.name+': '+j.note:'';sshEnvLoad()},refused:()=>sshEnvLoad()},'ssh-env:'+x.name,{action:'ssh_env_remove',name:x.name},'SSH environment '+x.name+' removed')}
+// end:sshenvs
 function settingsTerminal(cfg){$('set-terminal-body').replaceChildren(
   settingsPairs([['Terminal in the server',settingsCfg(cfg,'dash.terminal',v=>v?'On: owners get a shell on a task, on loopback only':'Off (the default)')],['Beyond loopback',settingsCfg(cfg,'dash.terminal_remote',v=>v?'On: a server listening beyond loopback (--public) also offers it':'Off')]]),
   el('p',{class:'mute'},'This widens access, so it is never changed from this page. To change it, set ',el('code',{},'terminal = true'),' (and only if you must, ',el('code',{},'terminal_remote = true'),') under [dash] in config.toml, then restart the server. ',el('code',{},CLI+' doctor'),' shows it as dash-terminal.'))}
@@ -8066,8 +8157,8 @@ function appSettingsPage(){const p=$('app-page');if(!APP.on||APPS.page!=='settin
       el('p',{class:'app-pref-note'},'Worker defaults and connections are set from a terminal.'),
       cliSame([CLI+' config set dispatch.default_tool '+(OB_AGENTS[st.defaultAgent]?st.defaultAgent:'TOOL'),CLI+' connect TOOL'],{cls:'app-pref-cli'})
     ]:[el('p',{role:appSettingsError?'alert':'status'},appSettingsError||'Loading personal preferences…'),el('button',{type:'button',class:'app-btn',disabled:appSettingsLoading,onclick:appSettingsLoad},'Try again')],
-    appCliPref()),appAgentsSection(),appApprovalsSection(),appAboutSection());
-  if(!APPSET.asked){APPSET.asked=true;appAgentsLoad()}
+    appCliPref()),appAgentsSection(),appSshEnvSection(),appApprovalsSection(),appAboutSection());
+  if(!APPSET.asked){APPSET.asked=true;appAgentsLoad();sshEnvLoad()}
   if(keep){const n=p.querySelector('[data-app-pref="'+keep+'"]');if(n)n.focus({preventScroll:true})}}
 // Agents on this computer (refresh item 6): the server's Settings > Agents table, the same renderer
 // (settingsAgentsTable) and the same data (GET /api/settings, then ?agents=1 for an owner), which
@@ -8085,6 +8176,10 @@ async function appAgentsLoad(force){const {box,result}=appAgentsBoxes(),seq=++AP
     try{const d=await settingsAPI();if(seq!==APPSET.req)return;SETTINGS.data=d;SETTINGS.identity=settingsIdentity()}
     catch(e){if(seq===APPSET.req)box.replaceChildren(el('p',{role:'alert'},errorText(e)));return}}
   appApprovalsDraw();await settingsAgentsLoad(!!force,box,result)}
+// SSH environments: the list, form and confirmation of Settings > Workers (region:sshenvs), in a box that lives across redraws.
+function appSshEnvSection(){if(!SSHENV.box)SSHENV.box=el('div',{'data-app-sshenvs':''});sshEnvDraw();
+  return el('section',{class:'app-set-sec app-agents','aria-labelledby':'app-sshenvs-h','data-app-section':'sshenvs'},
+    el('div',{class:'app-set-h'},el('h2',{id:'app-sshenvs-h'},'SSH environments'),el('button',{type:'button',class:'app-btn','data-app-sshenvs-refresh':'',onclick:()=>sshEnvLoad()},'Refresh')),SSHENV.box)}
 // Approvals answered for you (approval.mode yolo), for an owner: the same value Settings > Workers shows on
 // the team dash and the same approval_mode action, which the app takes for an owner. Its box lives across
 // redraws and is filled once GET /api/settings has answered.
