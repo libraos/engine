@@ -4281,11 +4281,13 @@ const NEWTASK_SPEC='An implementation task needs acceptance criteria or a check:
 function newTaskPRs(d){return (d.waiting||[]).filter(x=>x.what==='PR'&&x.ref)}
 // newTaskFields puts the kind first and the pull request beside it, then the
 // sheet's own fields (base, goal first), then criteria, check and issue.
+// The criteria's maxlength is near the Engine's own limit, not equal to it: the Engine
+// counts 8,000 characters over accept and keep together, after trimming.
 function newTaskFields(d,base){const prs=newTaskPRs(d);return [
   {name:'kind',label:'Kind',required:true,segment:true,value:'implement',options:[{value:'implement',label:'Implement'},{value:'review',label:'Review a PR'}]},
   {name:'pr',label:'Pull request',value:'',options:[{value:'',label:prs.length?'Choose an open pull request':'No open pull requests ('+CLI+' pr sync-gh)'},...prs.map(p=>({value:p.ref,label:p.ref+(p.title?' · '+p.title:'')}))],hint:'The review task is linked to this pull request.'},
   ...base.map(f=>f.name==='goal'?{...f,required:false}:f),
-  {name:'accept',label:'Acceptance criteria',multiline:true,hint:'What done means, one per line.'},
+  {name:'accept',label:'Acceptance criteria',multiline:true,maxlength:8000,hint:'What done means, one per line.'},
   {name:'check',label:'Check command',maxlength:1000,hint:'A command that exits 0 when the work is right.'},
   {name:'issue',label:'Issue',maxlength:200,hint:'OWNER/REPO#N, or one from the Tasks page.'}]}
 function newTaskSetup(ui,nt){const field=n=>ui.inputs[n].closest('.sheet-field'),label=field('goal').querySelector('label'),ph=ui.inputs.goal.placeholder||'';
@@ -7288,7 +7290,7 @@ function setupTask(){const t=(SETUP.data&&SETUP.data.steps||{}).task||{},s=SETUP
   if(!t.dispatch){out.push(el('p',{'data-setup-off':''},'Starting workers from the server is off. Turn it on in a terminal: ',el('code',{},CLI+' config set dash.dispatch true'),', or run the command above there.'));return out}
   if(!repos.length){out.push(el('p',{class:'mute'},'Add a repository first (step 3).'));return out}
   const cwd=el('select',{id:'setup-task-cwd'},repos.map(p=>el('option',{value:p},p))),tool=el('select',{id:'setup-task-tool'},(tools.length?tools:[t.default_tool||'claude']).map(x=>el('option',{value:x},toolName(x))));
-  const goal=el('textarea',{id:'setup-task-goal',rows:3,maxlength:2000}),accept=el('textarea',{id:'setup-task-accept',rows:2,maxlength:2000});
+  const goal=el('textarea',{id:'setup-task-goal',rows:3,maxlength:2000}),accept=el('textarea',{id:'setup-task-accept',rows:2,maxlength:8000});
   const form=el('form',{class:'setup-form',id:'setup-task'},el('label',{for:'setup-task-cwd'},'Repository'),cwd,el('label',{for:'setup-task-tool'},'Agent'),tool,el('label',{for:'setup-task-goal'},'Goal'),goal,el('label',{for:'setup-task-accept'},'What done means, one per line'),accept,
     el('p',{class:'mute','data-setup-budget':''},'Budget: 30 minutes. The worker stops at it.'),msg,el('div',{class:'set-actions'},el('button',{type:'submit',class:'primary','data-write':true},'Start the task')));
   form.onsubmit=async e=>{e.preventDefault();if(SETUP.busy)return;const g=goal.value.trim(),a=accept.value.trim();msg.hidden=true;
@@ -7726,7 +7728,7 @@ function appNewTaskBuild(){const d=lastDash||{},dirs=d.checkouts||[],ui={inputs:
   const drawChips=()=>chips.replaceChildren(...APP_AGENTS.map(([v,label])=>el('button',{type:'button',role:'radio',class:'appnt-chip','data-agent':v,'aria-checked':String(tool.value===v),tabindex:tool.value===v?'0':'-1',onclick:()=>{tool.value=v;APPNT.touched.tool=true;drawChips();appNewTaskShow();chips.querySelector('[aria-checked="true"]').focus()}},label)));
   chips.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const i=APP_AGENTS.findIndex(a=>a[0]===tool.value),n=(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1)+APP_AGENTS.length)%APP_AGENTS.length;chips.children[n].click()});
   const budget=el('input',{type:'text',maxlength:100,autocomplete:'off',class:'appnt-input appnt-short',value:d.dispatch_budget||'30m'});
-  const accept=el('textarea',{rows:2,maxlength:2000,placeholder:'One per line',class:'appnt-input'}),check=el('input',{type:'text',maxlength:1000,autocomplete:'off',placeholder:'go test ./...',class:'appnt-input appnt-mono'}),issue=el('input',{type:'text',maxlength:200,autocomplete:'off',placeholder:'OWNER/REPO#N',class:'appnt-input'});
+  const accept=el('textarea',{rows:2,maxlength:8000,placeholder:'One per line',class:'appnt-input'}),check=el('input',{type:'text',maxlength:1000,autocomplete:'off',placeholder:'go test ./...',class:'appnt-input appnt-mono'}),issue=el('input',{type:'text',maxlength:200,autocomplete:'off',placeholder:'OWNER/REPO#N',class:'appnt-input'});
   const fileNote=el('div',{class:'appnt-hint',id:'appnt-file',hidden:true});
   const adv=el('div',{class:'appnt-advanced',id:'appnt-advanced',hidden:true},field('accept','Acceptance criteria',accept,{hint:'What done means, one per line.'}),fileNote,field('check','Check command',check,{hint:'A command that exits 0 when the work is right.'}),field('issue','Issue',issue));
   const advBtn=el('button',{type:'button',class:'appnt-advbtn','aria-expanded':'false','aria-controls':'appnt-advanced'},el('span',{class:'appnt-chev','aria-hidden':'true'},'›'),'Advanced');

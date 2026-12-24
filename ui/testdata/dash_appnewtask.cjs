@@ -54,6 +54,8 @@ const newBtn=()=>$('app-left').querySelector('[data-app-action="new-task"]');
  assert.equal($('appnt-cwd').value,'/w/beta','the repository default is not the selected one');
  assert.equal(agent(),'opencode','the agent default is not the task file\'s');
  assert.equal($('appnt-budget').value,'30m','the budget default is not 30m');
+ // Criteria take 8,000 characters, as on the New task page; the other fields keep their limits.
+ assert.deepEqual(Object.fromEntries(['accept','goal','check','issue','budget'].map(n=>[n,$('appnt-'+n).maxLength])),{accept:8000,goal:2000,check:1000,issue:200,budget:100});
  assert.equal($('appnt-check').value,'make test','the task file\'s check is not in its field');
  assert(/go vet is clean/.test($('appnt-file').textContent),'the file\'s criteria are not named');
  // The shown command, as the request equals it.

@@ -66,6 +66,8 @@ const openPage=async()=>{w.eval('newHandoffSheet()');await settle();assert.equal
  assert.equal(box('goal').querySelector('label').textContent,'Goal');
  // Where it runs: workspace and branch, as the checkout's defaults say, as text.
  const where=w.document.getElementById('nt-where');assert.equal(where.querySelector('.views .on').textContent,'New worktree',where.textContent);assert.equal(w.document.getElementById('nt-branch').textContent,'main');
+ // Criteria may be as long as the Engine stores (8,000 characters); no other field's limit differs from before.
+ assert.deepEqual(Object.fromEntries(['accept','goal','state','check','issue','budget','also'].map(f=>[f,field(f).maxLength])),{accept:8000,goal:2000,state:2000,check:1000,issue:200,budget:100,also:2000});
  // The estimate for the kind: a range from history.
  assert(estAsked.some(q=>q.includes('type=implement')),'no estimate asked for');assert(w.document.getElementById('nt-estimate').textContent.includes('estimated $1.20–3.50'),w.document.getElementById('nt-estimate').textContent);
  // The Tasks page's open issues are the issue field's choices.
@@ -112,6 +114,10 @@ const openPage=async()=>{w.eval('newHandoffSheet()');await settle();assert.equal
  assert.equal(writes.length,2,'the file\'s criteria did not count');assert.equal(writes[1].check,'','an emptied check was not sent as none');
  assert.equal(writes[1].start,false,'Save without starting started');assert.equal(writes[1].also,'/other\n/third');assert.equal(writes[1].worker,'codex');assert.equal(writes[1].cwd,'/filed');
  assert.equal(draft(),null,'the draft outlived Save');
+ // 8,000 characters of criteria are sent whole.
+ const longAccept=Array.from({length:80},(_,i)=>('criterion '+i+' ').padEnd(i<79?99:100,'x')).join('\n');assert.equal(longAccept.length,8000);
+ await openPage();set('goal','Long criteria');set('accept',longAccept);await submit();
+ assert.equal(writes.length,3,'long criteria were not sent');assert.equal(writes.pop().accept,longAccept,'long criteria were cut');
  // Review a PR: pick an open PR; it goes as a review task linked to it; the estimate
  // follows the kind and says when there is no history.
  await openPage();pick('kind','Review a PR');await settle();
