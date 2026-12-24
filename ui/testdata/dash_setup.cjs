@@ -79,6 +79,8 @@ const btn=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textConten
  btn(body(),'Continue').click();await settle();assert.equal(step(),'task');assert.equal(cmd(),'agentd run "GOAL" --budget 30m');
  assert(body().querySelector('[data-setup-budget]').textContent.includes('30 minutes'));
  const task=()=>body().querySelector('#setup-task');assert.deepEqual([...task().querySelectorAll('#setup-task-tool option')].map(o=>o.value),['claude'],'only connected agents are offered');
+ // Criteria take 8,000 characters, as on the New task page; the goal keeps its limit.
+ assert.deepEqual(['accept','goal'].map(n=>task().querySelector('#setup-task-'+n).maxLength),[8000,2000]);
  task().querySelector('#setup-task-goal').value='Fix the README typo';await submit(task());
  assert(body().querySelector('#setup-task-msg').textContent.includes('done means'),'a task with no criteria was sent');assert(!t.posts.some(p=>p[0]==='/api/action'));
  task().querySelector('#setup-task-accept').value='The typo is gone';await submit(task());
