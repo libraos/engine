@@ -4281,11 +4281,12 @@ const NEWTASK_SPEC='An implementation task needs acceptance criteria or a check:
 function newTaskPRs(d){return (d.waiting||[]).filter(x=>x.what==='PR'&&x.ref)}
 // newTaskFields puts the kind first and the pull request beside it, then the
 // sheet's own fields (base, goal first), then criteria, check and issue.
+// The criteria's maxlength is what the Engine stores of them (its criteriaMax).
 function newTaskFields(d,base){const prs=newTaskPRs(d);return [
   {name:'kind',label:'Kind',required:true,segment:true,value:'implement',options:[{value:'implement',label:'Implement'},{value:'review',label:'Review a PR'}]},
   {name:'pr',label:'Pull request',value:'',options:[{value:'',label:prs.length?'Choose an open pull request':'No open pull requests ('+CLI+' pr sync-gh)'},...prs.map(p=>({value:p.ref,label:p.ref+(p.title?' · '+p.title:'')}))],hint:'The review task is linked to this pull request.'},
   ...base.map(f=>f.name==='goal'?{...f,required:false}:f),
-  {name:'accept',label:'Acceptance criteria',multiline:true,hint:'What done means, one per line.'},
+  {name:'accept',label:'Acceptance criteria',multiline:true,maxlength:8000,hint:'What done means, one per line.'},
   {name:'check',label:'Check command',maxlength:1000,hint:'A command that exits 0 when the work is right.'},
   {name:'issue',label:'Issue',maxlength:200,hint:'OWNER/REPO#N, or one from the Tasks page.'}]}
 function newTaskSetup(ui,nt){const field=n=>ui.inputs[n].closest('.sheet-field'),label=field('goal').querySelector('label'),ph=ui.inputs.goal.placeholder||'';
