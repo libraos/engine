@@ -75,7 +75,7 @@ async function run(app){const where=app?'app':'team';
  if(app){const pref=async()=>{doc.querySelector('#app-page [data-app-pref="cli"]').click();await settle()},same=()=>t.box().querySelector('[data-cli-same]');assert.equal(same().tagName,'DETAILS');await pref();assert.equal(same().dataset.cliSame,'inline','the command is not shown inline');await pref();assert.equal(same().tagName,'DETAILS')}
  // The form is checked here first; a pasted key is cleared and never sent.
  await t.open();await t.submit();assert.equal(st.posts.length,0,'an empty form was sent');
- for(const [k,v] of [['Name','Bad Name'],['Port','70000'],['Port','22x'],['Key file','id_ed25519'],['Key file','-----BEGIN OPENSSH PRIVATE KEY-----']]){t.fill({Name:'new',Host:'ann@h',Port:'','Key file':''});t.fill({[k]:v});await t.submit();
+ for(const [k,v] of [['Name','Bad Name'],['Port','70000'],['Port','22x'],['Key file','id_ed25519'],['Key file','-----BEGIN OPENSSH '+'PRIVATE KEY-----']]){t.fill({Name:'new',Host:'ann@h',Port:'','Key file':''});t.fill({[k]:v});await t.submit();
   assert.equal(st.posts.length,0,k+' '+v+' was sent');assert(!doc.getElementById(t.field(k).id+'-error').hidden,'no message for '+k+' '+v)}
  assert.equal(t.field('Key file').value,'','a pasted key stayed in its field');
  // Each code a check answers: the server's message in the form, which stays as filled; nothing to trust.
