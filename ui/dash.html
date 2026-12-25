@@ -2545,7 +2545,7 @@ function provRevoke(t){if(!provCan())return Promise.resolve(null);let result=nul
   return sheet({title:'Revoke access for '+provName(t.tool),description:'Clears '+provName(t.tool)+'’s gateway ('+provOrigin(t.base_url)+') and key file together, and removes a key file Settings wrote. Workers then use '+provName(t.tool)+'’s own sign-in, and a task that names provider gateway is refused. It applies to '+(t.applies_to||PROV_SCOPE)+'.',action:'Revoke access',danger:true,pending:'Revoking…',
     onSubmit:async()=>{result=await settingsAPI({action:'provider_revoke',tool:t.tool});await provLoad()}}).then(v=>{if(v&&result)toast('Access revoked: '+provName(t.tool)+' workers use their own sign-in',true);return v?true:null})}
 // end:providers
-// region:sshenvs: a person's own SSH environments (docs/cli.md, "SSH environments from the dash"), in Settings >
+// region:sshenvs: a person's own SSH environments (the Engine's "SSH environments from the dash" calls), in Settings >
 // Workers and in the app's Settings: GET /api/sshenvs lists them; ssh_env_check, ssh_env_add and ssh_env_remove
 // go through POST /api/action. Adding is two sheets. The first is the form and sends the check. The second shows
 // the host, key type and fingerprint that check answered, and only its button sends ssh_env_add, with that same
