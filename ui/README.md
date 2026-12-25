@@ -53,6 +53,14 @@ every try and never rendered or stored; a key typed where a key file's path belo
 person who filed a request is not offered Approve. Anyone else, and the shared token, sees no control and the page
 sends nothing. `testdata/dash_providers.cjs` checks this.
 
+Settings > Workers, and the personal app's Settings, have SSH environments (region:sshenvs): a person's own hosts
+(`GET /api/sshenvs`), with Add and Remove through `POST /api/action`. Adding is two steps. The form sends
+`ssh_env_check`; the next sheet shows the host, the key type and the whole SHA256 fingerprint from that answer, and
+only Trust and add sends `ssh_env_add`, with that fingerprint and that answer's token. Both are held in memory
+for that one sheet and never stored. Going back to the form, or any refused add, needs a new check. A refusal shows the
+server's message; Remove (`ssh_env_remove`) asks first. Add is there while the list is read and
+when it could not be. `testdata/dash_sshenvs.cjs` checks this.
+
 A task whose worker named work it did not do (`remaining`, region:remaining: `taskRemaining`, `awDelivery`)
 keeps its check result, but its delivery reads Delivery incomplete with what remains, never Delivered, in the
 result strip, Details and `/panel`; a foreman item ready for merge with work remaining reads Work remaining, not
